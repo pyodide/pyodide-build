@@ -38,7 +38,7 @@ except ImportError:
 
 
 from pyodide_build import build_env
-from pyodide_build.common import repack_zip_archive
+from pyodide_build.common import raise_for_status, repack_zip_archive
 from pyodide_build.logger import logger
 from pyodide_build.out_of_tree import build
 from pyodide_build.spec import _BuildSpecExports
@@ -110,6 +110,12 @@ def stream_redirected(to=os.devnull, stream=None):
             to = None
 
 
+def _download(url: str) -> bytes:
+    response = requests.get(url)
+    raise_for_status(response, url)
+    return response.content
+
+
 def get_built_wheel(url, isolation=True, skip_dependency_check=False):
     return _get_built_wheel_internal(url, isolation, skip_dependency_check)["path"]
 
@@ -124,8 +130,8 @@ def _get_built_wheel_internal(url, isolation=True, skip_dependency_check=False):
     build_path = Path(build_dir.name)
 
     cache_entry["build_dir"] = build_dir
+    data = _download(url)
     with tempfile.NamedTemporaryFile(suffix=".tar.gz", delete=False) as f:
-        data = requests.get(url).content
         f.write(data)
         f.close()
         shutil.unpack_archive(f.name, build_path)
@@ -251,8 +257,7 @@ def download_or_build_wheel(
         wheel_path = target_directory / wheel_file.name
     elif parsed_url.path.endswith(".whl"):
         wheel_path = target_directory / Path(parsed_url.path).name
-        with open(wheel_path, "wb") as f:
-            f.write(requests.get(url).content)
+        wheel_path.write_bytes(_download(url))
 
     repack_zip_archive(wheel_path, compression_level=compression_level)
 
@@ -263,8 +268,7 @@ def get_metadata_for_wheel(url):
         wheel_file = get_built_wheel(url)
         wheel_stream: BinaryIO = open(wheel_file, "rb")
     elif parsed_url.path.endswith(".whl"):
-        data = requests.get(url).content
-        wheel_stream = BytesIO(data)
+        wheel_stream = BytesIO(_download(url))
     else:
         raise RuntimeError(f"Distributions of this type are unsupported:{url}")
     with ZipFile(wheel_stream) as z:

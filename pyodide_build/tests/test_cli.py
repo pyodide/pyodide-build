@@ -575,6 +575,21 @@ def test_build2_replace_so_abi_tags(
     assert so_file.endswith(".cpython-311-wasm32-emscripten.so")
 
 
+@pytest.mark.parametrize(
+    "name", ["missing-1.0.0.tar.gz", "missing-1.0.0-py3-none-any.whl"]
+)
+def test_build_from_url_http_error(tmp_path, httpserver, capsys, name):
+    httpserver.expect_request(f"/{name}").respond_with_data("Not Found", status=404)
+    url = httpserver.url_for(f"/{name}")
+
+    with pytest.raises(SystemExit) as exc_info:
+        build._build_from_url(url, tmp_path, build.BuildArgs("", {}, True, False))
+
+    assert exc_info.value.code == 1
+    assert f"Failed to download {url}: 404 NOT FOUND" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
+
+
 def test_build_exports(monkeypatch, dummy_xbuildenv):
     def download_url_shim(url, tmppath):
         (tmppath / "build").mkdir()
