@@ -628,6 +628,19 @@ def _write_chunks(chunks: Iterable[bytes], dest: Path, digest: "hashlib._Hash") 
             digest.update(chunk)
 
 
+class DownloadError(RuntimeError):
+    pass
+
+
+def raise_for_status(response: requests.Response, url: str) -> None:
+    try:
+        response.raise_for_status()
+    except requests.HTTPError as e:
+        raise DownloadError(
+            f"Failed to download {url}: {response.status_code} {response.reason}"
+        ) from e
+
+
 def download_and_unpack_archive(
     url: str,
     path: Path,

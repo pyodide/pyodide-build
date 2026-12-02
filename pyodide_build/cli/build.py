@@ -16,16 +16,18 @@ from pyodide_build.build_env import (
     get_pyodide_root,
     init_environment,
 )
-from pyodide_build.common import default_xbuildenv_path
+from pyodide_build.common import (
+    DownloadError,
+    default_xbuildenv_path,
+    raise_for_status,
+)
 from pyodide_build.logger import logger
 from pyodide_build.out_of_tree import build as _build
 from pyodide_build.out_of_tree.pypi import (
-    DownloadError,
     MissingOptionalDependencyError,
     build_dependencies_for_wheel,
     build_wheels_from_pypi_requirements,
     fetch_pypi_package,
-    raise_for_status,
 )
 from pyodide_build.pypabuild import parse_backend_flags
 from pyodide_build.spec import _BuildSpecExports, _ExportTypes

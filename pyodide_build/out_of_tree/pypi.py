@@ -38,7 +38,7 @@ except ImportError:
 
 
 from pyodide_build import build_env
-from pyodide_build.common import repack_zip_archive
+from pyodide_build.common import raise_for_status, repack_zip_archive
 from pyodide_build.logger import logger
 from pyodide_build.out_of_tree import build
 from pyodide_build.spec import _BuildSpecExports
@@ -108,19 +108,6 @@ def stream_redirected(to=os.devnull, stream=None):
             stream.flush()
             os.dup2(copied.fileno(), stream_fd)  # $ exec >&copied
             to = None
-
-
-class DownloadError(RuntimeError):
-    pass
-
-
-def raise_for_status(response: requests.Response, url: str) -> None:
-    try:
-        response.raise_for_status()
-    except requests.HTTPError as e:
-        raise DownloadError(
-            f"Failed to download {url}: {response.status_code} {response.reason}"
-        ) from e
 
 
 def _download(url: str) -> bytes:

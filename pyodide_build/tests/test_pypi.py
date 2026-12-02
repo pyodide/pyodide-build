@@ -367,7 +367,8 @@ def test_bad_requirements_text(dummy_xbuildenv, mock_emscripten):
 
 
 def test_download_or_build_wheel_http_error(tmp_path, httpserver):
-    from pyodide_build.out_of_tree.pypi import DownloadError, download_or_build_wheel
+    from pyodide_build.common import DownloadError
+    from pyodide_build.out_of_tree.pypi import download_or_build_wheel
 
     name = "missing-1.0.0-py3-none-any.whl"
     httpserver.expect_request(f"/{name}").respond_with_data("Not Found", status=404)
@@ -380,7 +381,8 @@ def test_download_or_build_wheel_http_error(tmp_path, httpserver):
 
 
 def test_get_metadata_for_wheel_http_error(httpserver):
-    from pyodide_build.out_of_tree.pypi import DownloadError, get_metadata_for_wheel
+    from pyodide_build.common import DownloadError
+    from pyodide_build.out_of_tree.pypi import get_metadata_for_wheel
 
     name = "missing-1.0.0-py3-none-any.whl"
     httpserver.expect_request(f"/{name}").respond_with_data("Oops", status=500)
@@ -390,7 +392,8 @@ def test_get_metadata_for_wheel_http_error(httpserver):
 
 
 def test_get_built_wheel_http_error(httpserver):
-    from pyodide_build.out_of_tree.pypi import DownloadError, get_built_wheel
+    from pyodide_build.common import DownloadError
+    from pyodide_build.out_of_tree.pypi import get_built_wheel
 
     name = "missing-1.0.0.tar.gz"
     httpserver.expect_request(f"/{name}").respond_with_data("Not Found", status=404)
