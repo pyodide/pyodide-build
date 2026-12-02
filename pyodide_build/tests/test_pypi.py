@@ -364,3 +364,36 @@ def test_bad_requirements_text(dummy_xbuildenv, mock_emscripten):
             ["-r", "requirements.txt"],
         )
         assert result.exit_code != 0 and line.strip() in str(result)
+
+
+def test_download_or_build_wheel_http_error(tmp_path, httpserver):
+    from pyodide_build.out_of_tree.pypi import DownloadError, download_or_build_wheel
+
+    name = "missing-1.0.0-py3-none-any.whl"
+    httpserver.expect_request(f"/{name}").respond_with_data("Not Found", status=404)
+
+    url = httpserver.url_for(f"/{name}")
+    with pytest.raises(DownloadError, match=f"Failed to download {url}: 404"):
+        download_or_build_wheel(url, tmp_path)
+
+    assert not (tmp_path / name).exists()
+
+
+def test_get_metadata_for_wheel_http_error(httpserver):
+    from pyodide_build.out_of_tree.pypi import DownloadError, get_metadata_for_wheel
+
+    name = "missing-1.0.0-py3-none-any.whl"
+    httpserver.expect_request(f"/{name}").respond_with_data("Oops", status=500)
+
+    with pytest.raises(DownloadError, match="500 INTERNAL SERVER ERROR"):
+        get_metadata_for_wheel(httpserver.url_for(f"/{name}"))
+
+
+def test_get_built_wheel_http_error(httpserver):
+    from pyodide_build.out_of_tree.pypi import DownloadError, get_built_wheel
+
+    name = "missing-1.0.0.tar.gz"
+    httpserver.expect_request(f"/{name}").respond_with_data("Not Found", status=404)
+
+    with pytest.raises(DownloadError, match="404 NOT FOUND"):
+        get_built_wheel(httpserver.url_for(f"/{name}"))
