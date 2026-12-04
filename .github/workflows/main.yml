@@ -333,14 +333,7 @@ jobs:
         run: pyodide xbuildenv install
 
       - name: Run venv test
-        working-directory: integration_tests
-        shell: bash -l {0}
-        run: |
-          if [ "$RUNNER_OS" == "Windows" ]; then
-            cmd //c scripts\\pyodide_venv_test.bat
-          else
-            ./scripts/pyodide_venv_test.sh
-          fi
+        run: python -m pytest integration_tests/test_pyodide_venv.py
 
   coverage:
     name: Collect and upload coverage
