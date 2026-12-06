@@ -85,11 +85,14 @@ class CrossBuildEnvManager:
         return self.env_dir / version
 
     def ensure_cross_build_packages_installed(
-        self, packages: Iterable[tuple[str, str]]
+        self,
+        packages: Iterable[tuple[str, str]],
+        *,
+        pyodide_root: Path | None = None,
     ) -> None:
         """
         Install the given cross-build packages into the host site-packages of
-        the active xbuildenv, if they are not installed there already.
+        an xbuildenv, if they are not installed there already.
 
         Cross-build packages are not installed when the xbuildenv itself is
         installed; instead `pyodide build` and `pyodide build-recipes` call this
@@ -107,6 +110,11 @@ class CrossBuildEnvManager:
             where the version is the one pinned by this xbuildenv. Callers
             select these from the xbuildenv's cross-build packages, see
             `build_env.get_unisolated_packages`.
+        pyodide_root
+            The pyodide-root directory of the xbuildenv to install into. A
+            build passes the one it runs against, i.e. `PYODIDE_ROOT`, which
+            can belong to a different version than the one this manager has
+            selected. Defaults to the selected version.
 
         Raises
         ------
@@ -117,8 +125,11 @@ class CrossBuildEnvManager:
         if not packages:
             return
 
-        xbuildenv_root = self.symlink_dir.resolve() / "xbuildenv"
-        xbuildenv_pyodide_root = xbuildenv_root / "pyodide-root"
+        if pyodide_root is None:
+            pyodide_root = self.pyodide_root
+
+        xbuildenv_pyodide_root = Path(pyodide_root).resolve()
+        xbuildenv_root = xbuildenv_pyodide_root.parent
 
         host_site_packages = self._host_site_packages_dir(xbuildenv_pyodide_root)
         installed = _installed_distributions(host_site_packages)
@@ -135,7 +146,7 @@ class CrossBuildEnvManager:
         logger.info(
             "Installing cross-build packages %s for %s",
             ", ".join(sorted(to_install)),
-            self.symlink_dir.resolve().name,
+            xbuildenv_root.parent.name,
         )
         self._install_cross_build_packages(
             xbuildenv_root, xbuildenv_pyodide_root, to_install
@@ -591,12 +602,12 @@ class CrossBuildEnvManager:
         Path
             Path to the emsdk directory inside the xbuildenv.
         """
-        if not self.symlink_dir.exists():
-            raise ValueError(
-                "No active xbuildenv. Run `pyodide xbuildenv install` first."
-            )
-
         if emsdk_dir is None:
+            if not self.symlink_dir.exists():
+                raise ValueError(
+                    "No active xbuildenv. Run `pyodide xbuildenv install` first."
+                )
+
             xbuild_root = self.symlink_dir.resolve()
             emsdk_path = xbuild_root / "emsdk"
         else:
@@ -623,10 +634,14 @@ class CrossBuildEnvManager:
         return emsdk_path
 
     def install_emscripten(
-        self, emscripten_version: str = "latest", *, force: bool = False
+        self,
+        emscripten_version: str = "latest",
+        *,
+        force: bool = False,
+        pyodide_root: Path | None = None,
     ) -> Path:
         """
-        Install and activate Emscripten SDK inside the currently selected xbuildenv.
+        Install and activate Emscripten SDK inside an xbuildenv.
 
         Parameters
         ----------
@@ -634,20 +649,29 @@ class CrossBuildEnvManager:
             The Emscripten SDK version to install (default: 'latest').
         force
             If True, force reinstallation even if the same version is already installed.
+        pyodide_root
+            The pyodide-root directory of the xbuildenv to install into, and
+            to take the Emscripten patches from. A build passes the one it
+            runs against, i.e. `PYODIDE_ROOT`, which can belong to a different
+            version than the one this manager has selected. Defaults to the
+            selected version.
 
         Returns
         -------
         Path
             Path to the emsdk directory inside the xbuildenv.
         """
-        if not self.symlink_dir.exists():
-            raise ValueError(
-                "No active xbuildenv. Run `pyodide xbuildenv install` first."
-            )
+        if pyodide_root is None:
+            if not self.symlink_dir.exists():
+                raise ValueError(
+                    "No active xbuildenv. Run `pyodide xbuildenv install` first."
+                )
+            pyodide_root = self.pyodide_root
 
-        xbuild_root = self.symlink_dir.resolve()
+        xbuildenv_pyodide_root = Path(pyodide_root).resolve()
+        xbuild_root = xbuildenv_pyodide_root.parent.parent
         emsdk_dir = xbuild_root / "emsdk"
-        patches_dir = self.pyodide_root / "emsdk" / "patches"
+        patches_dir = xbuildenv_pyodide_root / "emsdk" / "patches"
         emscripten_root = emsdk_dir / "upstream" / "emscripten"
 
         marker = xbuild_root / EMSCRIPTEN_VERSION_MARKER_FILE
@@ -668,7 +692,7 @@ class CrossBuildEnvManager:
         )
 
         # Clone or update emsdk directory
-        self._clone_emscripten()
+        self._clone_emscripten(emsdk_dir)
 
         # Install the specified Emscripten version
         emsdk = shutil.which("emsdk", path=emsdk_dir)
