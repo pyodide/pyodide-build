@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- Cross-build packages are now installed into the cross-build environment that
+  `PYODIDE_ROOT` points to, and not into the selected one.
+  [#454](https://github.com/pyodide/pyodide-build/pull/454)
+- Emscripten is now installed into the cross-build environment that
+  `PYODIDE_ROOT` points to, with that environment's patches, when a build
+  installs it.
+  [#454](https://github.com/pyodide/pyodide-build/pull/454)
+
 ## [0.39.4]- 2026/11/19
 
 ### Fixed
