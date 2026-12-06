@@ -452,3 +452,59 @@ def test_install_emscripten_patch_fails(tmp_path, monkeypatch):
         match=r"Failed to apply Emscripten patches\. This may occur if the Emscripten version.*does not match",
     ):
         manager.install_emscripten(emscripten_version)
+
+
+def test_install_emscripten_for_pyodide_root(tmp_path, monkeypatch):
+    # Regression test for https://github.com/pyodide/pyodide-build/issues/453
+    # A build that runs against an xbuildenv other than the
+    # selected one (PYODIDE_ROOT set by cibuildwheel, for instance) must get
+    # Emscripten installed into that xbuildenv, with that xbuildenv's patches.
+    manager = CrossBuildEnvManager(tmp_path)
+
+    selected_dir = tmp_path / "0.28.0"
+    other_dir = tmp_path / "0.29.0"
+    patch_paths = {}
+    for version_dir in (selected_dir, other_dir):
+        patches_dir = version_dir / "xbuildenv" / "pyodide-root" / "emsdk" / "patches"
+        patches_dir.mkdir(parents=True)
+        patch_paths[version_dir] = patches_dir / "test.patch"
+        patch_paths[version_dir].touch()
+    manager.use_version("0.28.0")
+
+    emsdk_dir = other_dir / "emsdk"
+    upstream_emscripten = emsdk_dir / "upstream" / "emscripten"
+
+    def mock_run_side_effect(cmd, **kwargs):
+        # Create upstream/emscripten directory after clone
+        if isinstance(cmd, list) and "clone" in cmd:
+            upstream_emscripten.mkdir(parents=True, exist_ok=True)
+        return subprocess.CompletedProcess([], 0)
+
+    mock_run = MagicMock(side_effect=mock_run_side_effect)
+    monkeypatch.setattr(subprocess, "run", mock_run)
+    monkeypatch.setattr(shutil, "which", MagicMock(return_value="./emsdk"))
+
+    result = manager.install_emscripten(
+        "3.1.46", pyodide_root=other_dir / "xbuildenv" / "pyodide-root"
+    )
+
+    assert result == emsdk_dir
+    assert mock_run.call_count == 4  # clone + install + git apply + activate
+    calls = mock_run.call_args_list
+
+    # Cloned into, and installed from, the given xbuildenv
+    assert calls[0][0][0][-1] == str(emsdk_dir)
+    assert calls[1][1]["cwd"] == emsdk_dir
+
+    # Patched with the given xbuildenv's patches
+    patch_cmd = calls[2][0][0]
+    assert str(patch_paths[other_dir]) in patch_cmd
+    assert str(patch_paths[selected_dir]) not in patch_cmd
+    assert calls[2][1]["cwd"] == upstream_emscripten
+
+    assert (other_dir / ".emscripten-version").read_text() == "3.1.46"
+
+    # The selected xbuildenv is left alone
+    assert manager.current_version == "0.28.0"
+    assert not (selected_dir / "emsdk").exists()
+    assert not (selected_dir / ".emscripten-version").exists()

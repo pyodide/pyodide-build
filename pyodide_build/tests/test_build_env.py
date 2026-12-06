@@ -325,6 +325,7 @@ def test_activate_emscripten_env_does_not_import_ssl_cert_file(tmp_path):
 def test_ensure_emscripten_auto_installs_when_missing(dummy_xbuildenv, monkeypatch):
     needed_version = build_env.emscripten_version()
     install_called = False
+    install_pyodide_root = None
     activate_called = False
     call_count = [0]
 
@@ -334,9 +335,10 @@ def test_ensure_emscripten_auto_installs_when_missing(dummy_xbuildenv, monkeypat
             raise FileNotFoundError()
         return f"emcc (Emscripten) {needed_version} (abc123)\nclang version 15.0.0"
 
-    def mock_install_emscripten(self, version=None):
-        nonlocal install_called
+    def mock_install_emscripten(self, version=None, *, pyodide_root=None):
+        nonlocal install_called, install_pyodide_root
         install_called = True
+        install_pyodide_root = pyodide_root
         return dummy_xbuildenv / "emsdk"
 
     def mock_activate_emscripten_env(emsdk_dir):
@@ -357,6 +359,9 @@ def test_ensure_emscripten_auto_installs_when_missing(dummy_xbuildenv, monkeypat
     build_env.ensure_emscripten()
 
     assert install_called
+    # Emscripten goes into the xbuildenv the build runs against, which is not
+    # necessarily the version the manager has selected.
+    assert install_pyodide_root == build_env.get_pyodide_root()
     assert activate_called
     assert "EMSDK" in os.environ
 
@@ -368,7 +373,7 @@ def test_ensure_emscripten_skipped_with_env_var(dummy_xbuildenv, monkeypatch):
     def mock_get_emscripten_version_info():
         raise FileNotFoundError()
 
-    def mock_install_emscripten(self, version=None):
+    def mock_install_emscripten(self, version=None, *, pyodide_root=None):
         nonlocal install_called
         install_called = True
         return dummy_xbuildenv / "emsdk"
@@ -397,7 +402,7 @@ def test_ensure_emscripten_skipped_with_flag(dummy_xbuildenv, monkeypatch):
     def mock_get_emscripten_version_info():
         raise FileNotFoundError()
 
-    def mock_install_emscripten(self, version=None):
+    def mock_install_emscripten(self, version=None, *, pyodide_root=None):
         nonlocal install_called
         install_called = True
         return dummy_xbuildenv / "emsdk"
@@ -425,7 +430,7 @@ def test_ensure_emscripten_already_installed(dummy_xbuildenv, monkeypatch):
     def mock_get_emscripten_version_info():
         return f"emcc (Emscripten) {needed_version} (abc123)\nclang version 15.0.0"
 
-    def mock_install_emscripten(self, version=None):
+    def mock_install_emscripten(self, version=None, *, pyodide_root=None):
         nonlocal install_called
         install_called = True
         return dummy_xbuildenv / "emsdk"
@@ -468,7 +473,7 @@ def test_ensure_emscripten_version_mismatch(dummy_xbuildenv, monkeypatch):
     def mock_get_emscripten_version_info():
         return f"emcc (Emscripten) {wrong_version} (abc123)\nclang version 15.0.0"
 
-    def mock_install_emscripten(self, version=None):
+    def mock_install_emscripten(self, version=None, *, pyodide_root=None):
         nonlocal install_called
         install_called = True
         return dummy_xbuildenv / "emsdk"

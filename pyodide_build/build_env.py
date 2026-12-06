@@ -495,7 +495,9 @@ def ensure_emscripten(skip_install: bool = False) -> None:
             ) from None
 
         manager = get_current_xbuildenv_manager()
-        emsdk_dir = manager.install_emscripten(needed_version)
+        emsdk_dir = manager.install_emscripten(
+            needed_version, pyodide_root=get_pyodide_root()
+        )
 
         env_vars = activate_emscripten_env(emsdk_dir)
         os.environ.update(env_vars)
