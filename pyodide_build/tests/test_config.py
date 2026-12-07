@@ -393,3 +393,24 @@ export TARGETINSTALLDIR=$(PYODIDE_ROOT)/cpython/installs/python-$(PYVERSION)
         assert result["CPYTHONINSTALL"] == "/root/cpython/installs/python-3.13.2"
         assert result["PYTHONINCLUDE"] == "/root/cpython/installs/python-3.13.2/include"
         assert result["TARGETINSTALLDIR"] == "/root/cpython/installs/python-3.13.2"
+
+    def test_parse_makefile_envs_intermediate_vars(
+        self, tmp_path, reset_env_vars, reset_cache
+    ):
+        """Variables we don't return can still be used by the ones we do"""
+        makefile = tmp_path / "Makefile.envs"
+        makefile.write_text("""export PYVERSION=3.13.2
+export CPYTHONROOT=$(PYODIDE_ROOT)/cpython
+export CPYTHONINSTALL=$(CPYTHONROOT)/installs/python-$(PYVERSION)
+export SYSCONFIGDATA_DIR=$(CPYTHONINSTALL)/sysconfigdata/
+""")
+
+        env = {"PYODIDE_ROOT": "/root"}
+        result = _parse_makefile_envs(env, makefile)
+
+        assert "CPYTHONROOT" not in result
+        assert result["CPYTHONINSTALL"] == "/root/cpython/installs/python-3.13.2"
+        assert (
+            result["SYSCONFIGDATA_DIR"]
+            == "/root/cpython/installs/python-3.13.2/sysconfigdata/"
+        )
