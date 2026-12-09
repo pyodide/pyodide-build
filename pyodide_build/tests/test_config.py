@@ -1,7 +1,11 @@
+import json
+
 import pytest
 
 from pyodide_build import common
 from pyodide_build.config import (
+    BUILD_CONFIG_FILENAME,
+    BUILD_CONFIG_ROOT_PLACEHOLDER,
     BUILD_KEY_TO_VAR,
     BUILD_VAR_TO_KEY,
     DEFAULT_CONFIG,
@@ -9,6 +13,7 @@ from pyodide_build.config import (
     PYODIDE_CLI_CONFIGS,
     ConfigManager,
     CrossBuildEnvConfigManager,
+    _load_build_config_json,
     _parse_makefile_envs,
 )
 from pyodide_build.xbuildenv import CrossBuildEnvManager
@@ -414,3 +419,138 @@ export SYSCONFIGDATA_DIR=$(CPYTHONINSTALL)/sysconfigdata/
             result["SYSCONFIGDATA_DIR"]
             == "/root/cpython/installs/python-3.13.2/sysconfigdata/"
         )
+
+
+def _write_build_config(path, variables, schema_version=1):
+    path.write_text(
+        json.dumps({"schema_version": schema_version, "variables": variables})
+    )
+
+
+class TestBuildConfigJson:
+    def test_load_build_config_json(self, tmp_path):
+        config_file = tmp_path / BUILD_CONFIG_FILENAME
+        _write_build_config(
+            config_file,
+            {
+                "PYVERSION": "3.14.2",
+                "PYTHONINCLUDE": "$(PYODIDE_ROOT)/cpython/include/python3.14",
+                "RUSTFLAGS": "-Zfoo",
+                "UNRELATED_VAR": "1",
+            },
+        )
+
+        result = _load_build_config_json(config_file, tmp_path / "root")
+
+        assert result == {
+            "PYODIDE_ROOT": str(tmp_path / "root"),
+            "PYVERSION": "3.14.2",
+            "PYTHONINCLUDE": f"{tmp_path / 'root'}/cpython/include/python3.14",
+            "CARGO_TARGET_WASM32_UNKNOWN_EMSCRIPTEN_RUSTFLAGS": "-Zfoo",
+        }
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            "not json",
+            "[]",
+            json.dumps({"schema_version": 2, "variables": {}}),
+            json.dumps({"variables": {}}),
+            json.dumps({"schema_version": 1, "variables": []}),
+        ],
+    )
+    def test_load_build_config_json_invalid(self, tmp_path, content):
+        config_file = tmp_path / BUILD_CONFIG_FILENAME
+        config_file.write_text(content)
+
+        with pytest.raises(ValueError):
+            _load_build_config_json(config_file, tmp_path)
+
+    def test_build_config_json_matches_makefile_envs(
+        self, dummy_xbuildenv, reset_env_vars, reset_cache
+    ):
+        """Loading build-config.json gives the same config as Makefile.envs"""
+        pyodide_root = CrossBuildEnvManager(
+            dummy_xbuildenv / common.xbuildenv_dirname()
+        ).pyodide_root
+        config_manager = CrossBuildEnvConfigManager(pyodide_root=pyodide_root)
+        from_makefile = config_manager._load_cross_build_envs()
+
+        make_vars = config_manager._get_make_environment_vars()
+        _write_build_config(
+            pyodide_root / BUILD_CONFIG_FILENAME,
+            {
+                k: v.replace(str(pyodide_root), BUILD_CONFIG_ROOT_PLACEHOLDER)
+                for k, v in make_vars.items()
+                if k != "PYODIDE_ROOT"
+            },
+        )
+
+        assert config_manager._load_cross_build_envs() == from_makefile
+
+    def test_build_config_json_preferred(
+        self, dummy_xbuildenv, reset_env_vars, reset_cache, monkeypatch
+    ):
+        pyodide_root = CrossBuildEnvManager(
+            dummy_xbuildenv / common.xbuildenv_dirname()
+        ).pyodide_root
+        _write_build_config(
+            pyodide_root / BUILD_CONFIG_FILENAME,
+            {"PYVERSION": "9.99.0", "PYMAJOR": "9", "PYMINOR": "99"},
+        )
+
+        def fail(*args, **kwargs):
+            raise AssertionError("Makefile.envs should not be used")
+
+        monkeypatch.setattr(
+            CrossBuildEnvConfigManager, "_get_make_environment_vars", fail
+        )
+
+        config = CrossBuildEnvConfigManager(pyodide_root=pyodide_root).config
+        assert config["pyversion"] == "9.99.0"
+        assert config["pyo3_cross_python_version"] == "9.99"
+        assert config["pyodide_root"] == str(pyodide_root)
+
+    def test_build_config_json_env_override(
+        self, dummy_xbuildenv, reset_env_vars, reset_cache, monkeypatch
+    ):
+        pyodide_root = CrossBuildEnvManager(
+            dummy_xbuildenv / common.xbuildenv_dirname()
+        ).pyodide_root
+        _write_build_config(
+            pyodide_root / BUILD_CONFIG_FILENAME,
+            {"PIP_CONSTRAINT": "$(PYODIDE_ROOT)/constraints.txt"},
+        )
+        monkeypatch.setenv("PIP_CONSTRAINT", "/tmp/constraints.txt")
+
+        config = CrossBuildEnvConfigManager(pyodide_root=pyodide_root).config
+        assert config["pip_constraint"] == "/tmp/constraints.txt"
+
+    def test_invalid_build_config_json_falls_back_to_makefile(
+        self, dummy_xbuildenv, reset_env_vars, reset_cache
+    ):
+        pyodide_root = CrossBuildEnvManager(
+            dummy_xbuildenv / common.xbuildenv_dirname()
+        ).pyodide_root
+        config_manager = CrossBuildEnvConfigManager(pyodide_root=pyodide_root)
+        from_makefile = config_manager._load_cross_build_envs()
+
+        _write_build_config(
+            pyodide_root / BUILD_CONFIG_FILENAME, {"PYVERSION": "9.99.0"}, 999
+        )
+
+        assert config_manager._load_cross_build_envs() == from_makefile
+
+    def test_invalid_build_config_json_without_makefile(
+        self, dummy_xbuildenv, reset_env_vars, reset_cache
+    ):
+        pyodide_root = CrossBuildEnvManager(
+            dummy_xbuildenv / common.xbuildenv_dirname()
+        ).pyodide_root
+        config_manager = CrossBuildEnvConfigManager(pyodide_root=pyodide_root)
+
+        _write_build_config(pyodide_root / BUILD_CONFIG_FILENAME, {}, 999)
+        (pyodide_root / "Makefile.envs").unlink()
+
+        with pytest.raises(ValueError, match="Unsupported schema version"):
+            config_manager._load_cross_build_envs()
