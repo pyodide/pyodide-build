@@ -619,6 +619,57 @@ class TestCrossBuildEnvManager:
         manager.ensure_cross_build_packages_installed([("NUMPY", version)])
         assert len(pip_calls) == 2
 
+    def test_ensure_cross_build_packages_installed_for_pyodide_root(
+        self, tmp_path, dummy_xbuildenv_url, monkeypatch_subprocess_run_pip
+    ):
+        # Regression test for https://github.com/pyodide/pyodide-build/issues/453
+        # A build that runs against an xbuildenv other than
+        # the selected one (PYODIDE_ROOT set by cibuildwheel, for instance)
+        # must get its cross-build packages installed into that xbuildenv, and
+        # constrained to that xbuildenv's pins.
+        pip_calls = monkeypatch_subprocess_run_pip
+        manager = CrossBuildEnvManager(tmp_path)
+        manager.install(version=None, url=dummy_xbuildenv_url)
+        selected_version = manager.current_version
+
+        # A second installed version that pins another numpy, left unselected.
+        other_version_path = tmp_path / "other"
+        shutil.copytree(tmp_path / selected_version, other_version_path)
+        other_requirements = other_version_path / "xbuildenv" / "requirements.txt"
+        [(_, selected_numpy)] = _pins(manager, "numpy")
+        other_numpy = "0.0.1"
+        other_requirements.write_text(
+            other_requirements.read_text().replace(
+                f"numpy=={selected_numpy}", f"numpy=={other_numpy}"
+            )
+        )
+        other_pyodide_root = other_version_path / "xbuildenv" / "pyodide-root"
+        other_hostsitepackages = manager._host_site_packages_dir(other_pyodide_root)
+        assert other_hostsitepackages != manager._host_site_packages_dir()
+
+        manager.ensure_cross_build_packages_installed(
+            [("numpy", other_numpy)], pyodide_root=other_pyodide_root
+        )
+
+        assert manager.current_version == selected_version
+        assert len(pip_calls) == 2
+        for call in pip_calls:
+            call = [str(arg) for arg in call]
+            assert call[call.index("--constraint") + 1] == str(
+                other_requirements.resolve()
+            )
+            assert call[call.index("--target") + 1] == str(other_hostsitepackages)
+            assert call[-1] == f"numpy=={other_numpy}"
+
+        assert (other_hostsitepackages / f"numpy-{other_numpy}.dist-info").exists()
+        assert not list(manager._host_site_packages_dir().glob("numpy-*.dist-info"))
+
+        # The already-installed check looks at that xbuildenv too.
+        manager.ensure_cross_build_packages_installed(
+            [("numpy", other_numpy)], pyodide_root=other_pyodide_root
+        )
+        assert len(pip_calls) == 2
+
     def test_use_version_dangling_symlink(self, tmp_path):
         # Regression test: a dangling xbuildenv symlink (target removed) must be
         # cleaned up so that use_version() does not raise FileExistsError.

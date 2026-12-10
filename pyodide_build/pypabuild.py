@@ -28,6 +28,7 @@ from pyodide_build.build_env import (
     get_cross_build_files_dir,
     get_current_xbuildenv_manager,
     get_host_build_flag,
+    get_pyodide_root,
     get_pyversion,
     get_pyversion_major_minor,
     get_unisolated_packages,
@@ -263,7 +264,7 @@ def install_reqs(
 
     if in_xbuildenv() and unisolated:
         get_current_xbuildenv_manager().ensure_cross_build_packages_installed(
-            unisolated.items()
+            unisolated.items(), pyodide_root=get_pyodide_root()
         )
 
     # propagate pip and uv config from build_env to current environment

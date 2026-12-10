@@ -234,15 +234,18 @@ def test_get_build_env_python_pkgconfig_in_tree(tmp_path, dummy_xbuildenv, monke
 
 
 def test_install_reqs_triggers_lazy_install(tmp_path, monkeypatch):
-    called = {"count": 0, "packages": None}
+    called = {"count": 0, "packages": None, "pyodide_root": None}
+    pyodide_root = tmp_path / "xbuildenv" / "pyodide-root"
 
     class DummyManager:
-        def ensure_cross_build_packages_installed(self, packages):
+        def ensure_cross_build_packages_installed(self, packages, *, pyodide_root):
             called["count"] += 1
             called["packages"] = dict(packages)
+            called["pyodide_root"] = pyodide_root
 
     monkeypatch.setattr(pypabuild, "in_xbuildenv", lambda: True)
     monkeypatch.setattr(pypabuild, "get_current_xbuildenv_manager", DummyManager)
+    monkeypatch.setattr(pypabuild, "get_pyodide_root", lambda: pyodide_root)
     monkeypatch.setattr(
         pypabuild,
         "get_unisolated_packages",
@@ -257,13 +260,16 @@ def test_install_reqs_triggers_lazy_install(tmp_path, monkeypatch):
     # Only the cross-build packages that are actually build dependencies get
     # installed; scipy is not requested so it is left alone.
     assert called["packages"] == {"numpy": "1.0"}
+    # They go into the xbuildenv the build runs against, which is not
+    # necessarily the version the manager has selected.
+    assert called["pyodide_root"] == pyodide_root
 
 
 def test_install_reqs_skips_lazy_install_when_not_unisolated(tmp_path, monkeypatch):
     called = {"count": 0}
 
     class DummyManager:
-        def ensure_cross_build_packages_installed(self, packages):
+        def ensure_cross_build_packages_installed(self, packages, *, pyodide_root):
             called["count"] += 1
 
     monkeypatch.setattr(pypabuild, "in_xbuildenv", lambda: True)

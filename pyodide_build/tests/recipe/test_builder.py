@@ -160,13 +160,17 @@ def test_ensure_cross_build_packages_for_host_requirements(tmp_path, monkeypatch
     assert builder.recipe.requirements.host == ["pkg_1_1", "pkg_3", "libtest_shared"]
 
     calls = []
+    pyodide_roots = []
+    pyodide_root = tmp_path / "xbuildenv" / "pyodide-root"
 
     class DummyManager:
-        def ensure_cross_build_packages_installed(self, packages):
+        def ensure_cross_build_packages_installed(self, packages, *, pyodide_root):
             calls.append(dict(packages))
+            pyodide_roots.append(pyodide_root)
 
     monkeypatch.setattr(_builder, "in_xbuildenv", lambda: True)
     monkeypatch.setattr(_builder, "get_current_xbuildenv_manager", DummyManager)
+    monkeypatch.setattr(_builder, "get_pyodide_root", lambda: pyodide_root)
 
     # Only the host requirements that are cross-build packages get installed.
     monkeypatch.setattr(
@@ -174,6 +178,9 @@ def test_ensure_cross_build_packages_for_host_requirements(tmp_path, monkeypatch
     )
     builder._ensure_cross_build_packages_for_host_requirements()
     assert calls == [{"pkg_3": "1.0"}]
+    # They go into the xbuildenv the build runs against, which is not
+    # necessarily the version the manager has selected.
+    assert pyodide_roots == [pyodide_root]
 
     # None of the host requirements are cross-build packages, so nothing happens.
     monkeypatch.setattr(_builder, "get_unisolated_packages", lambda: {"numpy": "2.0"})

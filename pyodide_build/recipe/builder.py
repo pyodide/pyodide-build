@@ -346,7 +346,9 @@ class RecipeBuilder:
         if not needed:
             return
 
-        get_current_xbuildenv_manager().ensure_cross_build_packages_installed(needed)
+        get_current_xbuildenv_manager().ensure_cross_build_packages_installed(
+            needed, pyodide_root=get_pyodide_root()
+        )
 
     def _check_executables(self) -> None:
         """
