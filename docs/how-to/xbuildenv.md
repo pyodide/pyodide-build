@@ -103,6 +103,18 @@ pyodide xbuildenv search --nightly --debug --all
 pyodide xbuildenv search --json
 ```
 
+Release metadata is cached in the platform cache directory for 72 hours by default.
+Set `PYODIDE_CROSS_BUILD_ENV_METADATA_CACHE_MAX_AGE_SECONDS` to change that lifetime.
+To force a refresh before the cache expires:
+
+```bash
+pyodide xbuildenv refresh-metadata
+
+# Refresh nightly or debug metadata instead
+pyodide xbuildenv refresh-metadata --nightly
+pyodide xbuildenv refresh-metadata --debug
+```
+
 ## Where the xbuildenv is stored
 
 pyodide-build resolves the xbuildenv path in this order:

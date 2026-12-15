@@ -9,6 +9,7 @@ import pytest
 from pyodide_build import build_env, common
 from pyodide_build.common import default_xbuildenv_path, xbuildenv_dirname
 from pyodide_build.xbuildenv import CrossBuildEnvManager
+from pyodide_build.xbuildenv_releases import load_cross_build_env_metadata
 
 
 @pytest.fixture(scope="function")
@@ -36,6 +37,7 @@ def reset_cache():
         build_env.get_unisolated_packages.cache_clear()
         build_env.pyodide_tags.cache_clear()
         common.default_xbuildenv_path.cache_clear()
+        load_cross_build_env_metadata.cache_clear()
 
     _reset()
 
