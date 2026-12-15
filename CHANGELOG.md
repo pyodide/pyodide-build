@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cross-build environment release metadata is now cached locally for 72 hours by
   default, with a configurable lifetime and a `pyodide xbuildenv refresh-metadata`
   command to force an update.
-  [#234](https://github.com/pyodide/pyodide-build/issues/234)
+  [#458](https://github.com/pyodide/pyodide-build/pull/458)
 
 ## [0.39.4]- 2026/11/19
 

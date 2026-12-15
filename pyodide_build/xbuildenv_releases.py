@@ -2,7 +2,6 @@ import hashlib
 import json
 import logging
 import os
-import tempfile
 import time
 from contextlib import contextmanager
 from functools import cache
@@ -291,20 +290,7 @@ def cross_build_env_metadata_cache_file(url: str) -> Path:
 
 def _write_metadata_cache(cache_file: Path, content: bytes) -> None:
     cache_file.parent.mkdir(parents=True, exist_ok=True)
-    temporary_file: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="wb",
-            dir=cache_file.parent,
-            prefix=f".{cache_file.name}.",
-            delete=False,
-        ) as f:
-            temporary_file = Path(f.name)
-            f.write(content)
-        os.replace(temporary_file, cache_file)
-    finally:
-        if temporary_file is not None:
-            temporary_file.unlink(missing_ok=True)
+    cache_file.write_bytes(content)
 
 
 def _download_cross_build_env_metadata(url: str, cache_file: Path) -> bytes:
