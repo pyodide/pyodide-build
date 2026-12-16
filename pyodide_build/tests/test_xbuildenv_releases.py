@@ -5,12 +5,17 @@ import pytest
 import requests
 
 from pyodide_build.xbuildenv_releases import (
+    CROSS_BUILD_ENV_METADATA_CACHE_MAX_AGE_ENV_VAR,
     CROSS_BUILD_ENV_METADATA_URL_ENV_VAR,
+    DEFAULT_CROSS_BUILD_ENV_METADATA_CACHE_MAX_AGE_SECONDS,
     DEFAULT_CROSS_BUILD_ENV_METADATA_URL,
     CrossBuildEnvMetaSpec,
     CrossBuildEnvReleaseSpec,
+    cross_build_env_metadata_cache_file,
+    cross_build_env_metadata_cache_max_age,
     cross_build_env_metadata_url,
     load_cross_build_env_metadata,
+    refresh_cross_build_env_metadata,
 )
 
 FAKE_METADATA = {
@@ -341,3 +346,126 @@ def test_load_cross_build_env_metadata_from_file(tmp_path):
     with pytest.raises(FileNotFoundError):
         load_cross_build_env_metadata.cache_clear()
         load_cross_build_env_metadata(str(fake_metadata_file))
+
+
+def test_cross_build_env_metadata_cache_max_age(monkeypatch):
+    monkeypatch.delenv(CROSS_BUILD_ENV_METADATA_CACHE_MAX_AGE_ENV_VAR, raising=False)
+    assert (
+        cross_build_env_metadata_cache_max_age()
+        == DEFAULT_CROSS_BUILD_ENV_METADATA_CACHE_MAX_AGE_SECONDS
+    )
+
+    monkeypatch.setenv(CROSS_BUILD_ENV_METADATA_CACHE_MAX_AGE_ENV_VAR, "60")
+    assert cross_build_env_metadata_cache_max_age() == 60
+
+
+def _patch_metadata_cache_dir(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        "pyodide_build.xbuildenv_releases.platformdirs.user_cache_dir",
+        lambda _appname: str(tmp_path / "cache"),
+    )
+
+
+def test_load_cross_build_env_metadata_uses_file_cache(
+    httpserver, tmp_path, monkeypatch
+):
+    _patch_metadata_cache_dir(monkeypatch, tmp_path)
+    httpserver.expect_oneshot_request(
+        "/cross-build-env-metadata.json"
+    ).respond_with_json(FAKE_METADATA)
+    url = httpserver.url_for("/cross-build-env-metadata.json")
+
+    load_cross_build_env_metadata.cache_clear()
+    metadata = load_cross_build_env_metadata(url)
+    assert "0.1.0" in metadata.releases
+
+    cache_file = cross_build_env_metadata_cache_file(url)
+    assert cache_file.exists()
+
+    load_cross_build_env_metadata.cache_clear()
+    cached_metadata = load_cross_build_env_metadata(url)
+    assert cached_metadata.releases["0.1.0"].python_version == "3.8.0"
+
+
+class _FakeResponse:
+    def __init__(self, content):
+        self.content = content
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def raise_for_status(self):
+        pass
+
+
+def _metadata_copy():
+    return json.loads(json.dumps(FAKE_METADATA))
+
+
+def _mock_metadata_downloads(monkeypatch, payloads):
+    calls = []
+
+    def fake_get(url):
+        calls.append(url)
+        payload = payloads[min(len(calls) - 1, len(payloads) - 1)]
+        return _FakeResponse(json.dumps(payload).encode())
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    return calls
+
+
+def test_load_cross_build_env_metadata_refreshes_stale_cache(tmp_path, monkeypatch):
+    _patch_metadata_cache_dir(monkeypatch, tmp_path)
+    first = _metadata_copy()
+    second = _metadata_copy()
+    second["releases"]["0.1.0"]["python_version"] = "3.12.0"
+    calls = _mock_metadata_downloads(monkeypatch, [first, second])
+    url = "https://example.com/metadata.json"
+
+    load_cross_build_env_metadata.cache_clear()
+    metadata = load_cross_build_env_metadata(url)
+    assert metadata.releases["0.1.0"].python_version == "3.8.0"
+    assert len(calls) == 1
+
+    load_cross_build_env_metadata.cache_clear()
+    cached_metadata = load_cross_build_env_metadata(url)
+    assert cached_metadata.releases["0.1.0"].python_version == "3.8.0"
+    assert len(calls) == 1
+
+    cache_file = cross_build_env_metadata_cache_file(url)
+    os.utime(cache_file, (0, 0))
+
+    load_cross_build_env_metadata.cache_clear()
+    refreshed_metadata = load_cross_build_env_metadata(url)
+    assert refreshed_metadata.releases["0.1.0"].python_version == "3.12.0"
+    assert len(calls) == 2
+
+
+def test_refresh_cross_build_env_metadata_updates_cache(tmp_path, monkeypatch):
+    _patch_metadata_cache_dir(monkeypatch, tmp_path)
+    first = _metadata_copy()
+    second = _metadata_copy()
+    second["releases"]["0.1.0"]["python_version"] = "3.12.0"
+    calls = _mock_metadata_downloads(monkeypatch, [first, second])
+    url = "https://example.com/metadata.json"
+
+    load_cross_build_env_metadata.cache_clear()
+    metadata = load_cross_build_env_metadata(url)
+    assert metadata.releases["0.1.0"].python_version == "3.8.0"
+
+    refreshed_metadata = refresh_cross_build_env_metadata(url)
+    assert refreshed_metadata.releases["0.1.0"].python_version == "3.12.0"
+    assert len(calls) == 2
+
+    load_cross_build_env_metadata.cache_clear()
+    cached_metadata = load_cross_build_env_metadata(url)
+    assert cached_metadata.releases["0.1.0"].python_version == "3.12.0"
+    assert len(calls) == 2
+
+
+def test_refresh_cross_build_env_metadata_rejects_local_file(tmp_path):
+    with pytest.raises(ValueError, match="Only remote metadata URLs"):
+        refresh_cross_build_env_metadata(str(tmp_path / "metadata.json"))

@@ -1,11 +1,15 @@
+import hashlib
 import json
 import logging
 import os
+import time
 from contextlib import contextmanager
 from functools import cache
+from pathlib import Path
 from typing import Any
 
 import cattrs
+import platformdirs
 from attrs import asdict, define, field
 from packaging.version import Version
 
@@ -22,6 +26,10 @@ STABLE_DEBUG_CROSS_BUILD_ENV_METADATA_URL = (
     "https://pyodide.github.io/pyodide/api/v2/debug.json"
 )
 CROSS_BUILD_ENV_METADATA_URL_ENV_VAR = "PYODIDE_CROSS_BUILD_ENV_METADATA_URL"
+DEFAULT_CROSS_BUILD_ENV_METADATA_CACHE_MAX_AGE_SECONDS = 72 * 60 * 60
+CROSS_BUILD_ENV_METADATA_CACHE_MAX_AGE_ENV_VAR = (
+    "PYODIDE_CROSS_BUILD_ENV_METADATA_CACHE_MAX_AGE_SECONDS"
+)
 
 
 @define
@@ -256,6 +264,82 @@ def cross_build_env_metadata_url() -> str:
     return url
 
 
+def cross_build_env_metadata_cache_max_age() -> int:
+    """
+    Get the maximum age of cached cross-build environment metadata in seconds.
+    """
+    return int(
+        os.environ.get(
+            CROSS_BUILD_ENV_METADATA_CACHE_MAX_AGE_ENV_VAR,
+            DEFAULT_CROSS_BUILD_ENV_METADATA_CACHE_MAX_AGE_SECONDS,
+        )
+    )
+
+
+def cross_build_env_metadata_cache_file(url: str) -> Path:
+    """
+    Get the cache file used for a cross-build environment metadata URL.
+    """
+    digest = hashlib.sha256(url.encode()).hexdigest()
+    return (
+        Path(platformdirs.user_cache_dir("pyodide-build"))
+        / "xbuildenv-metadata"
+        / f"{digest}.json"
+    )
+
+
+def _write_metadata_cache(cache_file: Path, content: bytes) -> None:
+    cache_file.parent.mkdir(parents=True, exist_ok=True)
+    cache_file.write_bytes(content)
+
+
+def _download_cross_build_env_metadata(url: str, cache_file: Path) -> bytes:
+    import requests
+
+    with _suppress_urllib3_logging():
+        with requests.get(url) as response:
+            response.raise_for_status()
+            content = response.content
+
+    _write_metadata_cache(cache_file, content)
+    return content
+
+
+def _load_remote_cross_build_env_metadata(url: str) -> CrossBuildEnvMetaSpec:
+    cache_file = cross_build_env_metadata_cache_file(url)
+    max_age = cross_build_env_metadata_cache_max_age()
+
+    cached_content = None
+    try:
+        if time.time() - cache_file.stat().st_mtime <= max_age:
+            cached_content = cache_file.read_bytes()
+    except OSError:
+        pass
+
+    if cached_content is not None:
+        try:
+            return CrossBuildEnvMetaSpec.from_dict(json.loads(cached_content))
+        except Exception:
+            # A corrupted cache should not prevent re-downloading the metadata.
+            pass
+
+    content = _download_cross_build_env_metadata(url, cache_file)
+    return CrossBuildEnvMetaSpec.from_dict(json.loads(content))
+
+
+def refresh_cross_build_env_metadata(url: str) -> CrossBuildEnvMetaSpec:
+    """
+    Re-download remote cross-build environment metadata and update its cache.
+    """
+    if not url.startswith("http"):
+        raise ValueError("Only remote metadata URLs can be refreshed")
+
+    load_cross_build_env_metadata.cache_clear()
+    cache_file = cross_build_env_metadata_cache_file(url)
+    _download_cross_build_env_metadata(url, cache_file)
+    return load_cross_build_env_metadata(url)
+
+
 @cache
 def load_cross_build_env_metadata(url_or_filename: str) -> CrossBuildEnvMetaSpec:
     """
@@ -267,14 +351,7 @@ def load_cross_build_env_metadata(url_or_filename: str) -> CrossBuildEnvMetaSpec
         The Pyodide cross-build environment metadata
     """
     if url_or_filename.startswith("http"):
-        import requests
-
-        with _suppress_urllib3_logging():
-            with requests.get(url_or_filename) as response:
-                response.raise_for_status()
-            data = response.json()
-
-        return CrossBuildEnvMetaSpec.from_dict(data)
+        return _load_remote_cross_build_env_metadata(url_or_filename)
 
     with open(url_or_filename) as f:
         return CrossBuildEnvMetaSpec.from_dict(json.load(f))

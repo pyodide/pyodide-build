@@ -735,3 +735,33 @@ def test_xbuildenv_search_nightly_debug_json(
     for env in output["environments"]:
         assert "debug_url" not in env
         assert "debug_sha256" not in env
+
+
+def test_xbuildenv_refresh_metadata(monkeypatch):
+    calls = []
+
+    def fake_refresh(url):
+        calls.append(url)
+
+    monkeypatch.setattr(
+        "pyodide_build.cli.xbuildenv.refresh_cross_build_env_metadata", fake_refresh
+    )
+
+    result = runner.invoke(
+        xbuildenv.app,
+        ["refresh-metadata", "--metadata", "https://example.com/metadata.json"],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert calls == ["https://example.com/metadata.json"]
+    assert "Cross-build environment metadata refreshed" in result.output
+
+
+def test_xbuildenv_refresh_metadata_rejects_local_file(tmp_path):
+    result = runner.invoke(
+        xbuildenv.app,
+        ["refresh-metadata", "--metadata", str(tmp_path / "metadata.json")],
+    )
+
+    assert result.exit_code != 0
+    assert "Only remote metadata URLs can be refreshed" in result.output
