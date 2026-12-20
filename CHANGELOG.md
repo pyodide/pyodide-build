@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   command to force an update.
   [#458](https://github.com/pyodide/pyodide-build/pull/458)
 
+### Fixed
+
+- `pyodide build-recipes`, `pyodide build-recipes-no-deps` and `pyodide clean recipes`
+  report an invalid recipe directory as a command-line error. The build commands
+  check it before setting up the cross-build environment and Emscripten.
+
 ## [0.39.4]- 2026/11/19
 
 ### Fixed
