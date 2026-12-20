@@ -73,6 +73,33 @@ def test_py_compile_archive(tmp_path):
                 assert val.startswith(MAGIC_NUMBER)
 
 
+def test_py_compile_archive_dir_twice(tmp_path):
+    _create_tmp_wheel("sample", tmp_path, {"sample/module.py": "value = 42"})
+    _py_compile_archive_dir(tmp_path, keep=False)
+    (wheel,) = tmp_path.glob("*.whl")
+    with zipfile.ZipFile(wheel) as archive:
+        bytecode = archive.read("sample/module.pyc")
+
+    _py_compile_archive_dir(tmp_path, keep=False)
+    with zipfile.ZipFile(wheel) as archive:
+        assert archive.read("sample/module.pyc") == bytecode
+
+
+def test_py_compile_mixed_archive(tmp_path):
+    path = tmp_path / "mixed.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("pkg/only.pyc", b"bytecode without source")
+        archive.writestr("other/only.py", "value = 42")
+        archive.writestr("other/only.pyc", b"stale")
+        archive.writestr("other/__pycache__/only.cpython-312.pyc", b"cached")
+
+    _py_compile_archive(path, keep=False)
+    with zipfile.ZipFile(path) as archive:
+        assert sorted(archive.namelist()) == ["other/only.pyc", "pkg/only.pyc"]
+        assert archive.read("pkg/only.pyc") == b"bytecode without source"
+        assert archive.read("other/only.pyc").startswith(MAGIC_NUMBER)
+
+
 @pytest.mark.parametrize("keep", [True, False])
 def test_py_compile_zip(tmp_path, keep):
     archive_path = tmp_path / "test1.zip"

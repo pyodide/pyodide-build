@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   command to force an update.
   [#458](https://github.com/pyodide/pyodide-build/pull/458)
 
+### Fixed
+
+- `pyodide py-compile` now preserves bytecode-only modules when run again on
+  compiled wheels or on archives that also contain Python source files.
+
 ## [0.39.4]- 2026/11/19
 
 ### Fixed
