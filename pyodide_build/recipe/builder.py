@@ -541,6 +541,11 @@ class RecipeBuilder:
             constraints_file = str(self._create_constraints_file())
             build_env["PIP_CONSTRAINT"] = constraints_file
             build_env["PIP_BUILD_CONSTRAINT"] = constraints_file
+            # uv pip install treats our build requirements as direct installs.
+            # UV_BUILD_CONSTRAINT only applies when uv itself builds an sdist.
+            if constraints_file:
+                existing = build_env.get("UV_CONSTRAINT", "")
+                build_env["UV_CONSTRAINT"] = f"{existing} {constraints_file}".strip()
             build_env["UV_BUILD_CONSTRAINT"] = constraints_file
 
             wheel_path = pypabuild.build(
