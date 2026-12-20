@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - When uv installs build requirements for a recipe, it now applies the recipe
   and host constraints alongside any existing `UV_CONSTRAINT` files.
+  [#461](https://github.com/pyodide/pyodide-build/pull/461)
 
 ## [0.39.4]- 2026/11/19
 
