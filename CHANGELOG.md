@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pyodide build-recipes`, `pyodide build-recipes-no-deps` and `pyodide clean recipes`
   report an invalid recipe directory as a command-line error. The build commands
   check it before setting up the cross-build environment and Emscripten.
+  [#459](https://github.com/pyodide/pyodide-build/pull/459)
 
 ## [0.39.4]- 2026/11/19
 
