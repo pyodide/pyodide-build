@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- When uv installs build requirements for a recipe, it now applies the recipe
+  and host constraints alongside any existing `UV_CONSTRAINT` files.
+  [#461](https://github.com/pyodide/pyodide-build/pull/461)
+
 - `pyodide py-compile` now preserves bytecode-only modules when run again on
   compiled wheels or on archives that also contain Python source files.
   [#460](https://github.com/pyodide/pyodide-build/pull/460)
