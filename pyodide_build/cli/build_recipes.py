@@ -6,7 +6,7 @@ import click
 
 from pyodide_build import build_env
 from pyodide_build.build_env import BuildArgs, ensure_emscripten, init_environment
-from pyodide_build.cli import resolve_recipe_dir
+from pyodide_build.cli.util import resolve_recipe_dir
 from pyodide_build.common import get_num_cores
 from pyodide_build.logger import logger
 from pyodide_build.recipe import graph_builder, loader

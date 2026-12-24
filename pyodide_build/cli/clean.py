@@ -2,7 +2,7 @@ from pathlib import Path
 
 import click
 
-from pyodide_build.cli import resolve_recipe_dir
+from pyodide_build.cli.util import resolve_recipe_dir
 from pyodide_build.logger import logger
 from pyodide_build.recipe import cleanup
 

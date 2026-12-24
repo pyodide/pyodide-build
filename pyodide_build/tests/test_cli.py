@@ -172,6 +172,26 @@ def test_invalid_recipe_dir(command, args, path, tmp_path, monkeypatch):
     assert f"{expected} is not an existing directory" in result.output
 
 
+@pytest.mark.parametrize(
+    "command", [build_recipes.build_recipes, build_recipes.build_recipes_no_deps]
+)
+def test_build_recipes_default_out_of_tree(
+    command, tmp_path, dummy_xbuildenv, mock_emscripten
+):
+    pkg = "pkg_test_graph3"
+    recipe = tmp_path / "packages" / pkg
+    shutil.copytree(
+        RECIPE_DIR / pkg,
+        recipe,
+        ignore=shutil.ignore_patterns("build", "dist", "build.log"),
+    )
+
+    result = runner.invoke(command, [pkg])
+
+    assert_runner_succeeded(result)
+    assert len(list((recipe / "dist").glob("*.whl"))) == 1
+
+
 def test_build_recipe_plain(tmp_path, dummy_xbuildenv, mock_emscripten):
     output_dir = tmp_path / "dist"
 
