@@ -6,6 +6,7 @@ import click
 
 from pyodide_build import build_env
 from pyodide_build.build_env import BuildArgs, ensure_emscripten, init_environment
+from pyodide_build.cli.util import resolve_recipe_dir
 from pyodide_build.common import get_num_cores
 from pyodide_build.logger import logger
 from pyodide_build.recipe import graph_builder, loader
@@ -28,7 +29,7 @@ class Args:
     def __init__(
         self,
         *,
-        recipe_dir: Path | str | None,
+        recipe_dir: Path,
         build_dir: Path | str | None,
         install_dir: Path | str | None = None,
         build_args: BuildArgs,
@@ -39,9 +40,7 @@ class Args:
     ):
         cwd = Path.cwd()
         root = build_env.search_pyodide_root(cwd) or cwd
-        self.recipe_dir = (
-            root / "packages" if not recipe_dir else Path(recipe_dir).resolve()
-        )
+        self.recipe_dir = recipe_dir
         self.build_dir = self.recipe_dir if not build_dir else Path(build_dir).resolve()
         self.install_dir = (
             root / "dist" if not install_dir else Path(install_dir).resolve()
@@ -51,8 +50,6 @@ class Args:
         self.skip_rust_setup = skip_rust_setup
         self.n_jobs = n_jobs or get_num_cores()
         self.clean = clean
-        if not self.recipe_dir.is_dir():
-            raise FileNotFoundError(f"Recipe directory {self.recipe_dir} not found")
 
 
 @dataclasses.dataclass(eq=False, order=False, kw_only=True)
@@ -159,6 +156,7 @@ def build_recipes_no_deps(
     Arguments:
         PACKAGES: Packages to build, or ``*`` for all packages in recipe directory.
     """
+    recipe_path = resolve_recipe_dir(recipe_dir)
     init_environment()
 
     if build_env.in_xbuildenv():
@@ -175,7 +173,7 @@ def build_recipes_no_deps(
     args = Args(
         build_args=build_args,
         build_dir=build_dir,
-        recipe_dir=recipe_dir,
+        recipe_dir=recipe_path,
         force_rebuild=force_rebuild,
         skip_rust_setup=skip_rust_setup,
         clean=clean,
@@ -367,6 +365,7 @@ def build_recipes(
             metadata_files=metadata_files, compression_level=compression_level
         )
 
+    recipe_path = resolve_recipe_dir(recipe_dir)
     init_environment()
 
     if build_env.in_xbuildenv():
@@ -384,7 +383,7 @@ def build_recipes(
         build_args=build_args,
         build_dir=build_dir,
         install_dir=install_dir,
-        recipe_dir=recipe_dir,
+        recipe_dir=recipe_path,
         force_rebuild=force_rebuild,
         n_jobs=n_jobs,
         clean=clean,

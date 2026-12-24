@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `pyodide build-recipes`, `pyodide build-recipes-no-deps` and `pyodide clean recipes`
+  report an invalid recipe directory as a command-line error.
+  [#459](https://github.com/pyodide/pyodide-build/pull/459)
+
 - When uv installs build requirements for a recipe, it now applies the recipe
   and host constraints alongside any existing `UV_CONSTRAINT` files.
   [#461](https://github.com/pyodide/pyodide-build/pull/461)

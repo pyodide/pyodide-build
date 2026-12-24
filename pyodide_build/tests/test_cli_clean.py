@@ -68,3 +68,13 @@ def test_clean_recipes_cli_targets_subset(tmp_path):
     assert (pkg_b / "build").exists()
     assert (pkg_b / "build.log").exists()
     assert (pkg_b / "dist").exists()
+
+
+def test_clean_recipes_default_out_of_tree(tmp_path, monkeypatch):
+    pkg_root = _make_pkg_with_artifacts(tmp_path / "packages", "pkg_a")
+    monkeypatch.chdir(tmp_path)
+
+    result = runner.invoke(app, ["recipes", "pkg_a"])
+
+    assert result.exit_code == 0, result.output
+    assert not (pkg_root / "build").exists()
