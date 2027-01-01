@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,7 @@ from auditwheel_emscripten.lib_utils import get_all_shared_libs_in_dir
 from pyodide_build import common
 from pyodide_build.build_env import BuildArgs, get_build_flag, pyodide_tags
 from pyodide_build.recipe import builder as _builder
+from pyodide_build.recipe.bash_runner import BashRunnerWithSharedEnvironment
 from pyodide_build.recipe.builder import (
     RecipeBuilder,
     RecipeBuilderPackage,
@@ -205,12 +207,14 @@ def test_get_helper_vars(tmp_path):
         tmp_path / "pkg_1" / "build" / "pkg_1-1.0.0" / "dist"
     )
     assert helper_vars["WASM_LIBRARY_DIR"] == str(tmp_path / ".libs")
-    assert helper_vars["EM_PKG_CONFIG_PATH"] == str(
-        tmp_path / ".libs" / "lib" / "pkgconfig"
+    pkgconfig_dirs = os.pathsep.join(
+        [
+            str(tmp_path / ".libs" / "lib" / "pkgconfig"),
+            str(tmp_path / ".libs" / "share" / "pkgconfig"),
+        ]
     )
-    assert helper_vars["PKG_CONFIG_LIBDIR"] == str(
-        tmp_path / ".libs" / "lib" / "pkgconfig"
-    )
+    assert helper_vars["EM_PKG_CONFIG_PATH"] == pkgconfig_dirs
+    assert helper_vars["PKG_CONFIG_LIBDIR"] == pkgconfig_dirs
 
 
 def test_create_constraints_file_no_override(tmp_path, dummy_xbuildenv):
@@ -239,6 +243,31 @@ def test_create_constraints_file_override(tmp_path, dummy_xbuildenv):
 
     data = Path(paths.split()[-1]).read_text().strip().split("\n")
     assert data[-3:] == ["numpy < 2.0", "pytest == 7.0", "setuptools < 75"], data
+
+
+@pytest.mark.parametrize("existing", ["", "extra.txt"])
+def test_compile_uv_constraints(dummy_xbuildenv, tmp_path, monkeypatch, existing):
+    builder = RecipeBuilder.get_builder(
+        recipe=RECIPE_DIR / "pkg_test_constraint",
+        build_args=BuildArgs(),
+        build_dir=tmp_path,
+    )
+    env: dict[str, str] = {}
+
+    def record_build(srcdir, outdir, build_env, *args, **kwargs):
+        env.update(build_env)
+        return "pkg_test_constraint-1.0.0-py3-none-any.whl"
+
+    monkeypatch.setattr(_builder.pypabuild, "build", record_build)
+    monkeypatch.delenv("UV_CONSTRAINT", raising=False)
+    with BashRunnerWithSharedEnvironment() as runner:
+        if existing:
+            runner.env["UV_CONSTRAINT"] = existing
+        builder._compile(runner)
+
+    constraints = env["PIP_CONSTRAINT"].split()
+    assert env["UV_CONSTRAINT"].split() == existing.split() + constraints
+    assert env["UV_BUILD_CONSTRAINT"].split() == constraints
 
 
 @attrs.define

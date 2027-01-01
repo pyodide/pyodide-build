@@ -16,7 +16,11 @@ from pyodide_build.build_env import (
     get_pyodide_root,
     init_environment,
 )
-from pyodide_build.common import default_xbuildenv_path
+from pyodide_build.common import (
+    DownloadError,
+    default_xbuildenv_path,
+    raise_for_status,
+)
 from pyodide_build.logger import logger
 from pyodide_build.out_of_tree import build as _build
 from pyodide_build.out_of_tree.pypi import (
@@ -55,6 +59,7 @@ def _convert_exports(exports: str) -> _BuildSpecExports:
 
 def _download_url(url: str, output_directory: Path) -> str:
     with requests.get(url, stream=True) as response:
+        raise_for_status(response, url)
         urlpath = Path(urlparse(response.url).path)
         if urlpath.suffix == ".gz":
             urlpath = urlpath.with_suffix("")
@@ -88,7 +93,11 @@ def _build_from_url(
 ) -> Path:
     with tempfile.TemporaryDirectory() as tmpdir:
         tmppath = Path(tmpdir)
-        filename = _download_url(package_url, tmppath)
+        try:
+            filename = _download_url(package_url, tmppath)
+        except DownloadError as e:
+            print(str(e), file=sys.stderr)
+            sys.exit(1)
         if Path(filename).suffix == ".whl":
             shutil.move(tmppath / filename, output_directory / filename)
             return output_directory / filename
@@ -172,7 +181,7 @@ def _build_from_requirements(
             skip_dependency_check=args.skip_dependency_check,
             output_lockfile=output_lockfile,
         )
-    except MissingOptionalDependencyError as e:
+    except (MissingOptionalDependencyError, DownloadError) as e:
         print(str(e), file=sys.stderr)
         sys.exit(1)
     except BaseException as e:
@@ -202,7 +211,7 @@ def _build_wheel_dependencies(
             output_lockfile=output_lockfile,
             compression_level=compression_level,
         )
-    except MissingOptionalDependencyError as e:
+    except (MissingOptionalDependencyError, DownloadError) as e:
         print(str(e), file=sys.stderr)
         wheel.unlink()
         sys.exit(1)

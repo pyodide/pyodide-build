@@ -22,12 +22,14 @@ from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
 from pyodide_build import _f2c_fixes, common, pywasmcross, uv_helper
+from pyodide_build._python_pkgconfig import ensure_python_pkgconfig_files
 from pyodide_build.build_env import (
     get_build_flag,
     get_cross_build_files_dir,
     get_current_xbuildenv_manager,
     get_host_build_flag,
     get_pyversion,
+    get_pyversion_major_minor,
     get_unisolated_packages,
     in_xbuildenv,
     platform,
@@ -264,9 +266,10 @@ def install_reqs(
             unisolated.items()
         )
 
-    # propagate PIP config from build_env to current environment
+    # propagate pip and uv config from build_env to current environment
     with common.replace_env(
-        os.environ | {k: v for k, v in build_env.items() if k.startswith("PIP")}
+        os.environ
+        | {k: v for k, v in build_env.items() if k.startswith(("PIP", "UV_"))}
     ):
         env.install(reqs)
 
@@ -500,6 +503,18 @@ def get_build_env(
     env["_PYTHON_SYSCONFIGDATA_NAME"] = get_build_flag("SYSCONFIG_NAME")
     env["PYTHONPATH"] = str(sysconfig_dir)
     env["COMPILER_WRAPPER_DIR"] = str(symlink_dir)
+
+    if in_xbuildenv():
+        python_pkgconfig_dir = ensure_python_pkgconfig_files(
+            Path(get_build_flag("TARGETINSTALLDIR")), get_pyversion_major_minor()
+        )
+        # Ahead of the existing entries, so that a python-3.x.pc of the host
+        # Python cannot be found before the one of the target Python
+        pkg_config_path = str(python_pkgconfig_dir)
+        existing_pkg_config_path = env.get("PKG_CONFIG_PATH")
+        if existing_pkg_config_path:
+            pkg_config_path += os.pathsep + existing_pkg_config_path
+        env["PKG_CONFIG_PATH"] = pkg_config_path
 
     yield env
 

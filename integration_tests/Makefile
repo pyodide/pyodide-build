@@ -65,7 +65,7 @@ test-src-no-isolation: check
 test-scripts: check
 	@echo "... Running integration tests for scripts"
 
-	./scripts/pyodide_venv_test.sh
+	cd .. && python -m pytest integration_tests/test_pyodide_venv.py
 
 	@echo "... Passed"
 
@@ -82,7 +82,6 @@ clean:
 	rm -rf .pyodide-xbuildenv*
 	rm -rf recipes/*/build
 	rm -rf test_venv
-	rm -rf "test cmdline runner"
 	rm -rf src/numpy-*
 	rm -rf src/numpy-*.tar.gz
 	rm -rf numpy-*

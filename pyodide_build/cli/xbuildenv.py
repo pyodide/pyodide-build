@@ -13,6 +13,7 @@ from pyodide_build.xbuildenv_releases import (
     CrossBuildEnvReleaseSpec,
     cross_build_env_metadata_url,
     load_cross_build_env_metadata,
+    refresh_cross_build_env_metadata,
 )
 
 
@@ -195,6 +196,57 @@ def _use(version: str, path: Path | None) -> None:
     click.echo(f"Pyodide cross-build environment {version} is now in use")
 
 
+@app.command("refresh-metadata")
+@click.option(
+    "--metadata",
+    "metadata_path",
+    default=None,
+    help=(
+        "URL to cross-build environment metadata file. "
+        "If not given, the default metadata file is used."
+    ),
+)
+@click.option(
+    "--nightly",
+    is_flag=True,
+    default=False,
+    help="refresh nightly release metadata instead of stable release metadata.",
+)
+@click.option(
+    "--debug",
+    is_flag=True,
+    default=False,
+    help="refresh debug release metadata. Combine with --nightly to refresh nightly-debug metadata.",
+)
+def _refresh_metadata(
+    metadata_path: str | None,
+    nightly: bool,
+    debug: bool,
+) -> None:
+    """Re-download cross-build environment metadata, updating the local cache."""
+    if metadata_path and (nightly or debug):
+        click.echo("--metadata cannot be combined with --nightly or --debug")
+        raise SystemExit(1)
+
+    if metadata_path:
+        metadata_url = metadata_path
+    elif nightly and debug:
+        metadata_url = NIGHTLY_DEBUG_CROSS_BUILD_ENV_METADATA_URL
+    elif nightly:
+        metadata_url = NIGHTLY_CROSS_BUILD_ENV_METADATA_URL
+    elif debug:
+        metadata_url = STABLE_DEBUG_CROSS_BUILD_ENV_METADATA_URL
+    else:
+        metadata_url = cross_build_env_metadata_url()
+
+    if not metadata_url.startswith("http"):
+        click.echo("Only remote metadata URLs can be refreshed")
+        raise SystemExit(1)
+
+    refresh_cross_build_env_metadata(metadata_url)
+    click.echo(f"Cross-build environment metadata refreshed from {metadata_url}")
+
+
 @app.command("search")
 @click.option(
     "--metadata",
@@ -240,8 +292,6 @@ def _search(
     json_output: bool,
 ) -> None:
     """Search for available versions of cross-build environment."""
-
-    # TODO: cache the metadata file somewhere to avoid downloading it every time
 
     if metadata_path and (nightly or debug):
         click.echo("--metadata cannot be combined with --nightly or --debug")

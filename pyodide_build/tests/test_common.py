@@ -5,10 +5,12 @@ import zipfile
 from pathlib import Path
 
 import pytest
+import requests
 from packaging.tags import Tag
 
 from pyodide_build.common import (
     IS_WIN,
+    DownloadError,
     _find_matching_wheels,
     check_wasm_magic_number,
     default_xbuildenv_path,
@@ -18,6 +20,7 @@ from pyodide_build.common import (
     find_missing_executables,
     make_zip_archive,
     parse_top_level_import_name,
+    raise_for_status,
     repack_zip_archive,
     xbuildenv_dirname,
 )
@@ -352,3 +355,17 @@ def test_find_matching_wheel_compressed_tags_no_runtime_error(tmp_path):
     # Should return the single wheel, not raise RuntimeError.
     result = find_matching_wheel([wheel_path], supported_tags)
     assert result == wheel_path
+
+
+def test_raise_for_status(httpserver):
+    httpserver.expect_request("/ok.tar.gz").respond_with_data(b"data")
+    httpserver.expect_request("/missing.tar.gz").respond_with_data(
+        "Not Found", status=404
+    )
+
+    url = httpserver.url_for("/ok.tar.gz")
+    raise_for_status(requests.get(url), url)
+
+    url = httpserver.url_for("/missing.tar.gz")
+    with pytest.raises(DownloadError, match=f"Failed to download {url}: 404 NOT FOUND"):
+        raise_for_status(requests.get(url), url)

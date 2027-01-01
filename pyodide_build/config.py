@@ -150,6 +150,10 @@ class CrossBuildEnvConfigManager(ConfigManager):
             logger.debug("Using internal Makefile.envs parser on Windows system")
             return _parse_makefile_envs(env=env, makefile_path=makefile_path)
         else:
+            # When pyodide-build runs under make, MAKEFLAGS carries that make's
+            # flags. This make would inherit -n, -q or -t from it and then
+            # skip the .output_vars recipe instead of printing the variables.
+            env.pop("MAKEFLAGS", None)
             result = run_command(
                 ["make", "-f", str(makefile_path), ".output_vars"],
                 env=env,
@@ -193,6 +197,9 @@ def _parse_makefile_envs(
     from Pyodide to pyodide-build. Still, to support backward compatibility, we keep this parser for now.
     """
     environment = dict(env)
+    # All exported variables, including intermediate ones (e.g. CPYTHONROOT)
+    # that other variables refer to but we don't return.
+    scope = dict(env)
 
     with open(makefile_path) as f:
         for line in f:
@@ -217,12 +224,12 @@ def _parse_makefile_envs(
             varname = parts[0].removesuffix("?").rstrip()  # Remove ?= operator
             value = parts[1].split("#")[0].strip()  # Remove trailing comments
 
-            # Skip if not a variable we care about
-            if varname not in BUILD_VAR_TO_KEY:
-                continue
+            value = _environment_substitute_str(value, scope)
+            scope[varname] = value
 
-            value = _environment_substitute_str(value, environment)
-            environment[varname] = value
+            # Only return the variables we care about
+            if varname in BUILD_VAR_TO_KEY:
+                environment[varname] = value
 
     return environment
 

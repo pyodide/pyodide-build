@@ -12,6 +12,10 @@ If you have a different Python version, the installation will fail.
 
 We recommend using `uv` or `pyenv` to manage your Python versions.
 
+Archives installed by version are checked against the sha256 checksum published
+in the release metadata before they are extracted. An archive installed from a
+custom `--url` has no published checksum, so it is not verified.
+
 ```bash
 # Install the latest compatible version
 pyodide xbuildenv install
@@ -97,6 +101,18 @@ pyodide xbuildenv search --nightly --debug --all
 
 # Output as JSON (useful for scripting)
 pyodide xbuildenv search --json
+```
+
+Release metadata is cached in the platform cache directory for 72 hours by default.
+Set `PYODIDE_CROSS_BUILD_ENV_METADATA_CACHE_MAX_AGE_SECONDS` to change that lifetime.
+To force a refresh before the cache expires:
+
+```bash
+pyodide xbuildenv refresh-metadata
+
+# Refresh nightly or debug metadata instead
+pyodide xbuildenv refresh-metadata --nightly
+pyodide xbuildenv refresh-metadata --debug
 ```
 
 ## Where the xbuildenv is stored

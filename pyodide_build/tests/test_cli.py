@@ -14,6 +14,7 @@ from pyodide_build import build_env, common
 from pyodide_build.cli import (
     build,
     build_recipes,
+    clean,
     config,
     py_compile,
     skeleton,
@@ -116,6 +117,79 @@ def test_skeleton_pypi(tmp_path):
     assert result.exit_code != 0
     assert "already exists" in str(result.output)
     assert isinstance(result.exception, SystemExit)
+
+
+@pytest.mark.parametrize(
+    "args,func,pre",
+    [
+        (["--pre"], "make_package", True),
+        (["--update", "--pre"], "update_package", True),
+        (["--update"], "update_package", False),
+    ],
+)
+def test_skeleton_pypi_pre(tmp_path, monkeypatch, args, func, pre):
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        f"pyodide_build.recipe.skeleton.{func}",
+        lambda *_, **kwargs: calls.append(kwargs),
+    )
+
+    result = runner.invoke(
+        skeleton.app, ["pypi", "fakepkg", "--recipe-dir", str(tmp_path), *args]
+    )
+
+    assert_runner_succeeded(result)
+    assert len(calls) == 1
+    assert calls[0]["pre"] is pre
+
+
+@pytest.mark.parametrize(
+    ("command", "args"),
+    [
+        (build_recipes.build_recipes, ["pkg"]),
+        (build_recipes.build_recipes_no_deps, ["pkg"]),
+        (clean.app, ["recipes"]),
+    ],
+    ids=["build-recipes", "build-recipes-no-deps", "clean-recipes"],
+)
+@pytest.mark.parametrize("path", ["missing", "file", None])
+def test_invalid_recipe_dir(command, args, path, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "file").touch()
+
+    def unexpected_init():
+        pytest.fail("Invalid recipe directories should fail before toolchain setup")
+
+    monkeypatch.setattr(build_recipes, "init_environment", unexpected_init)
+    if path is not None:
+        args = [*args, "--recipe-dir", path]
+
+    result = runner.invoke(command, args, catch_exceptions=False)
+
+    assert result.exit_code == 2
+    assert "--recipe-dir" in result.output
+    expected = tmp_path.resolve() / (path or "packages")
+    assert f"{expected} is not an existing directory" in result.output
+
+
+@pytest.mark.parametrize(
+    "command", [build_recipes.build_recipes, build_recipes.build_recipes_no_deps]
+)
+def test_build_recipes_default_out_of_tree(
+    command, tmp_path, dummy_xbuildenv, mock_emscripten
+):
+    pkg = "pkg_test_graph3"
+    recipe = tmp_path / "packages" / pkg
+    shutil.copytree(
+        RECIPE_DIR / pkg,
+        recipe,
+        ignore=shutil.ignore_patterns("build", "dist", "build.log"),
+    )
+
+    result = runner.invoke(command, [pkg])
+
+    assert_runner_succeeded(result)
+    assert len(list((recipe / "dist").glob("*.whl"))) == 1
 
 
 def test_build_recipe_plain(tmp_path, dummy_xbuildenv, mock_emscripten):
@@ -549,6 +623,21 @@ def test_build2_replace_so_abi_tags(
         x for x in zipfile.ZipFile(wheel_file).namelist() if x.endswith(".so")
     )
     assert so_file.endswith(".cpython-311-wasm32-emscripten.so")
+
+
+@pytest.mark.parametrize(
+    "name", ["missing-1.0.0.tar.gz", "missing-1.0.0-py3-none-any.whl"]
+)
+def test_build_from_url_http_error(tmp_path, httpserver, capsys, name):
+    httpserver.expect_request(f"/{name}").respond_with_data("Not Found", status=404)
+    url = httpserver.url_for(f"/{name}")
+
+    with pytest.raises(SystemExit) as exc_info:
+        build._build_from_url(url, tmp_path, build.BuildArgs("", {}, True, False))
+
+    assert exc_info.value.code == 1
+    assert f"Failed to download {url}: 404 NOT FOUND" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
 
 
 def test_build_exports(monkeypatch, dummy_xbuildenv):

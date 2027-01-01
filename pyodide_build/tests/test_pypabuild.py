@@ -1,6 +1,7 @@
 import os
 import subprocess
 from collections.abc import Sequence
+from pathlib import Path
 
 import pytest
 from build import BuildBackendException, BuildException, FailedProcessError
@@ -176,6 +177,62 @@ def test_get_build_env(tmp_path, dummy_xbuildenv):
         assert "exports" in wasmcross_args
 
 
+@pytest.mark.parametrize("host_pkg_config_path", [None, "/host/lib/pkgconfig"])
+def test_get_build_env_python_pkgconfig(
+    tmp_path, dummy_xbuildenv, host_pkg_config_path
+):
+    from pyodide_build.build_env import get_build_flag, get_pyversion_major_minor
+
+    host_env = {"PATH": ""}
+    if host_pkg_config_path:
+        host_env["PKG_CONFIG_PATH"] = host_pkg_config_path
+
+    pkgconfig_dir = Path(get_build_flag("TARGETINSTALLDIR")) / "lib" / "pkgconfig"
+    assert not pkgconfig_dir.exists()
+
+    build_env_ctx = pypabuild.get_build_env(
+        env=host_env,
+        pkgname="",
+        cflags="",
+        cxxflags="",
+        ldflags="",
+        target_install_dir=str(tmp_path),
+        exports="pyinit",
+        build_dir=tmp_path,
+    )
+
+    with build_env_ctx as env:
+        assert (pkgconfig_dir / f"python-{get_pyversion_major_minor()}.pc").is_file()
+        assert env["PKG_CONFIG_PATH"].split(os.pathsep) == [
+            str(pkgconfig_dir),
+            *([host_pkg_config_path] if host_pkg_config_path else []),
+        ]
+
+    assert host_env.get("PKG_CONFIG_PATH") == host_pkg_config_path
+
+
+def test_get_build_env_python_pkgconfig_in_tree(tmp_path, dummy_xbuildenv, monkeypatch):
+    from pyodide_build.build_env import get_build_flag
+
+    monkeypatch.setattr(pypabuild, "in_xbuildenv", lambda: False)
+
+    build_env_ctx = pypabuild.get_build_env(
+        env={"PATH": "", "PKG_CONFIG_PATH": "/host/lib/pkgconfig"},
+        pkgname="",
+        cflags="",
+        cxxflags="",
+        ldflags="",
+        target_install_dir=str(tmp_path),
+        exports="pyinit",
+        build_dir=tmp_path,
+    )
+
+    with build_env_ctx as env:
+        assert env["PKG_CONFIG_PATH"] == "/host/lib/pkgconfig"
+
+    assert not (Path(get_build_flag("TARGETINSTALLDIR")) / "lib").exists()
+
+
 def test_install_reqs_triggers_lazy_install(tmp_path, monkeypatch):
     called = {"count": 0, "packages": None}
 
@@ -218,6 +275,45 @@ def test_install_reqs_skips_lazy_install_when_not_unisolated(tmp_path, monkeypat
     pypabuild.install_reqs({}, env, {"foo>=1.0"})
 
     assert called["count"] == 0
+
+
+def test_install_reqs_propagates_pip_and_uv_env(tmp_path, monkeypatch):
+    monkeypatch.setattr(pypabuild, "in_xbuildenv", lambda: False)
+    monkeypatch.setattr(pypabuild, "get_unisolated_packages", lambda: {})
+    monkeypatch.setattr(pypabuild, "_install_cross_build_files", lambda *a, **kw: None)
+
+    build_env = {
+        "PIP_CONSTRAINT": "/path/to/constraints.txt",
+        "PIP_BUILD_CONSTRAINT": "/path/to/constraints.txt",
+        "UV_BUILD_CONSTRAINT": "/path/to/constraints.txt",
+        "UV_INDEX_URL": "https://example.com/simple",
+        "UVICORN_PORT": "8000",
+        "CFLAGS": "-O2",
+    }
+    for key in build_env:
+        monkeypatch.delenv(key, raising=False)
+
+    seen_env: dict[str, str] = {}
+
+    class EnvRecordingIsolatedEnv(MockIsolatedEnv):
+        def install(self, reqs):
+            seen_env.update(os.environ)
+            super().install(reqs)
+
+    env = EnvRecordingIsolatedEnv(tmp_path)
+    pypabuild.install_reqs(build_env, env, {"foo"})  # type: ignore[arg-type]
+
+    assert env.installed == {"foo"}
+    for key in (
+        "PIP_CONSTRAINT",
+        "PIP_BUILD_CONSTRAINT",
+        "UV_BUILD_CONSTRAINT",
+        "UV_INDEX_URL",
+    ):
+        assert seen_env.get(key) == build_env[key]
+    # Only installer configuration is passed on, not the rest of the build env.
+    assert "UVICORN_PORT" not in seen_env
+    assert "CFLAGS" not in seen_env
 
 
 def test_install_cross_build_files(tmp_path, monkeypatch):
@@ -357,6 +453,19 @@ class TestHandleBuildErrorSubprocessOutput:
                 raise FailedProcessError(cpe, "Failed to install deps")
         captured = capsys.readouterr()
         assert "pip resolution failed" in captured.out
+
+    def test_build_backend_exception_surfaces_inner_traceback(self, capsys):
+        with pytest.raises(SystemExit):
+            with _handle_build_error():
+                try:
+                    raise ValueError("backend hook failed")
+                except ValueError as exc:
+                    raise BuildBackendException(
+                        exc, "Backend operation failed"
+                    ) from None
+        captured = capsys.readouterr()
+        assert "ValueError: backend hook failed" in captured.out
+        assert "Backend operation failed" in captured.out + captured.err
 
     def test_build_backend_exception_with_cpe_surfaces_output(self, capsys):
         cpe = _make_cpe(stderr="backend install error\n")

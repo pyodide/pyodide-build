@@ -5,6 +5,91 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Cross-build environment release metadata is now cached locally for 72 hours by
+  default, with a configurable lifetime and a `pyodide xbuildenv refresh-metadata`
+  command to force an update.
+  [#458](https://github.com/pyodide/pyodide-build/pull/458)
+
+### Changed
+
+- Recipe builds now also search `share/pkgconfig` under the library install
+  prefix for pkg-config files, in addition to `lib/pkgconfig`.
+  [#467](https://github.com/pyodide/pyodide-build/pull/467)
+
+### Fixed
+
+- `pyodide build-recipes`, `pyodide build-recipes-no-deps` and `pyodide clean recipes`
+  report an invalid recipe directory as a command-line error.
+  [#459](https://github.com/pyodide/pyodide-build/pull/459)
+
+- When uv installs build requirements for a recipe, it now applies the recipe
+  and host constraints alongside any existing `UV_CONSTRAINT` files.
+  [#461](https://github.com/pyodide/pyodide-build/pull/461)
+
+## [0.39.4]- 2026/11/19
+
+### Fixed
+
+- `pyodide config get` and other commands that load `Makefile.envs` no longer
+  fail when they run inside a Makefile invoked as `make -n`, `make -q` or
+  `make -t`. The `make` call that loads `Makefile.envs` inherited those flags
+  through `MAKEFLAGS`, which GNU Make 4.4 and later also export to
+  `$(shell ...)`.
+  [#447](https://github.com/pyodide/pyodide-build/pull/447)
+- `pyodide build` and `pyodide build-recipes` no longer find the pkg-config
+  file of a host Python that has the same minor version as the target Python.
+  Cross-build environments that do not ship a `python-3.x.pc` for the target
+  Python now get one written before a build.
+  [#449](https://github.com/pyodide/pyodide-build/pull/449)
+
+## [0.39.3]- 2026/10/27
+
+### Fixed
+
+- `pyodide xbuildenv install` now verifies the downloaded archive against the
+  sha256 published in the release metadata before extracting it. Installs from
+  `--url` are not verified.
+- `pip` inside a `pyodide venv` now verifies TLS against the host `certifi`
+  bundle instead of the host OpenSSL's default CA file and directory, which,
+  on macOS (or on Linux with an outdated `ca-certificates` package), may still
+  trust the compromised eMudhra root. The venv wrapper sets `SSL_CERT_FILE`,
+  `SSL_CERT_DIR`, and `PIP_CERT`, unless they are already set.
+- `SSL_CERT_FILE` is no longer imported from `emsdk_env.sh` when Emscripten is
+  auto-installed. On macOS, emsdk points it at a stale `certifi` bundle, which
+  was then passed on to `pip`, `uv`, `git`, and `curl`.
+
+### Changed
+
+- `certifi>=2026.10.19`, which dropped the compromised emSign root, is now a
+  direct dependency.
+
+## [0.39.2] - 2026/10/22
+
+### Added
+
+- `pyodide skeleton pypi` now accepts a `--pre` flag to include pre-release and
+  development versions when looking for the latest version, so that a recipe
+  can be created at or updated to an alpha, beta or release candidate, for
+  example from 1.2.4rc0 to 1.2.4rc2. Without `--pre`, the latest stable release
+  is used as before.
+  [#439](https://github.com/pyodide/pyodide-build/pull/439)
+
+### Changed
+
+- Allowed `build` 1.6.
+
+### Fixed
+
+- `UV_` variables in the build environment, such as the `UV_BUILD_CONSTRAINT`
+  set for recipe builds, are now passed on when installing build requirements
+  into the isolated build environment, so they take effect when `uv` is the
+  installer. Previously only `PIP` variables were passed on.
+  [#438](https://github.com/pyodide/pyodide-build/pull/438)
+
 ## [0.39.1] - 2026/09/24
 
 ### Changed

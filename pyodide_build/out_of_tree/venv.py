@@ -635,10 +635,8 @@ class WindowsPyodideVenv(PyodideVenv):
 
     @property
     def pip_conf_path(self) -> Path:
-        """Get the path to the pip.conf file in the virtualenv."""
-        # On windows, pip would look for pip.conf normally, but since we patch pip to mirror unix behavior,
-        # we place pip.conf in the venv root directory.
-        return self.venv_root / "pip.conf"
+        """Get the path to the pip config file in the virtualenv."""
+        return self.venv_root / "pip.ini"
 
     @property
     def host_pip_wrapper(self) -> str:

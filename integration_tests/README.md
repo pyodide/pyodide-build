@@ -21,3 +21,10 @@ via the following command:
 ```bash
 pytest -m integration
 ```
+
+The end-to-end `pyodide venv` smoke test is a separate pytest file. It uses the installed xbuildenv,
+or a Pyodide checkout if `PYODIDE_ROOT` is set:
+
+```bash
+pytest integration_tests/test_pyodide_venv.py
+```
