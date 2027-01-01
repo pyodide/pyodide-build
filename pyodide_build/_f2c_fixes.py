@@ -1,64 +1,6 @@
 import os
-import re
 import subprocess
 from pathlib import Path
-from textwrap import dedent
-
-
-def fix_f2c_input(f2c_input: Path) -> None:
-    if f2c_input.name.endswith("_flapack-f2pywrappers.f"):
-        content = f2c_input.read_text()
-        content = content.replace("character cmach", "integer cmach")
-        content = content.replace("character norm", "integer norm")
-        f2c_input.write_text(content)
-        return
-
-    if f2c_input.name in [
-        "_lapack_subroutine_wrappers.f",
-        "_blas_subroutine_wrappers.f",
-    ]:
-        content = f2c_input.read_text()
-        content = content.replace("character", "integer")
-        content = content.replace(
-            "ret = chla_transtype(", "call chla_transtype(ret, 1,"
-        )
-        f2c_input.write_text(content)
-
-
-def fix_f2c_output(f2c_output: Path) -> None:
-    """
-    This function is called on the name of each C output file. It fixes up the C
-    output in various ways to compensate for the lack of f2c support for Fortran
-    90 and Fortran 95.
-    """
-    if f2c_output.name == "_lapack_subroutine_wrappers.c":
-        content = f2c_output.read_text()
-        content = content.replace("integer chla_transtype__", "void chla_transtype__")
-        f2c_output.write_text(content)
-        return
-
-    if f2c_output.name.endswith("eupd.c"):
-        content = f2c_output.read_text()
-        content = re.sub(
-            r"ftnlen\s*(howmny_len|bmat_len),?", "", content, flags=re.MULTILINE
-        )
-        f2c_output.write_text(content)
-        return
-
-    if f2c_output.name.endswith("lansvd.c"):
-        content = f2c_output.read_text()
-        content += dedent(
-            """
-            #include <time.h>
-
-            int second_(real *t) {
-                *t = clock()/1000;
-                return 0;
-            }
-            """
-        )
-        f2c_output.write_text(content)
-        return
 
 
 def replay_f2c(args: list[str], dryrun: bool = False) -> list[str] | None:
@@ -96,7 +38,6 @@ def replay_f2c(args: list[str], dryrun: bool = False) -> list[str] | None:
         new_args.append(arg[:-2] + ".c")
         if dryrun:
             continue
-        fix_f2c_input(Path(arg))
         if arg.endswith(".F"):
             # .F files apparently expect to be run through the C
             # preprocessor (they have #ifdef's in them)
@@ -136,7 +77,6 @@ def replay_f2c(args: list[str], dryrun: bool = False) -> list[str] | None:
                 stdout=output_pipe,
                 cwd=filepath.parent,
             )
-        fix_f2c_output(Path(arg[:-2] + ".c"))
 
     new_args_str = " ".join(args)
     if ".so" in new_args_str and "libgfortran.so" not in new_args_str:
