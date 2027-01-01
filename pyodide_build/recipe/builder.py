@@ -611,6 +611,13 @@ class RecipeBuilder:
         """
         Get the helper variables for the build script.
         """
+        # pkg-config searches lib/pkgconfig and share/pkgconfig under its prefix
+        # by default, so we do the same for the library install prefix
+        pkgconfig_dirs = os.pathsep.join(
+            str(self.library_install_prefix / subdir / "pkgconfig")
+            for subdir in ("lib", "share")
+        )
+
         return {
             "PKGDIR": str(self.pkg_root),
             "PKG_VERSION": self.version,
@@ -619,12 +626,12 @@ class RecipeBuilder:
             # TODO: rename this to something more compatible with Makefile or CMake conventions
             "WASM_LIBRARY_DIR": str(self.library_install_prefix),
             # Emscripten will use this variable to configure pkg-config in emconfigure
-            "EM_PKG_CONFIG_PATH": str(self.library_install_prefix / "lib/pkgconfig"),
+            "EM_PKG_CONFIG_PATH": pkgconfig_dirs,
             # This variable is usually overwritten by emconfigure
             # The value below will only be used if pkg-config is called without emconfigure
             # We use PKG_CONFIG_LIBDIR instead of PKG_CONFIG_PATH,
             # so pkg-config will not look in the default system directories
-            "PKG_CONFIG_LIBDIR": str(self.library_install_prefix / "lib/pkgconfig"),
+            "PKG_CONFIG_LIBDIR": pkgconfig_dirs,
         }
 
 

@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   command to force an update.
   [#458](https://github.com/pyodide/pyodide-build/pull/458)
 
+### Changed
+
+- Recipe builds now also search `share/pkgconfig` under the library install
+  prefix for pkg-config files, in addition to `lib/pkgconfig`.
+  [#467](https://github.com/pyodide/pyodide-build/pull/467)
+
 ### Fixed
 
 - `pyodide build-recipes`, `pyodide build-recipes-no-deps` and `pyodide clean recipes`
