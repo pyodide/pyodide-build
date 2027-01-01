@@ -1,3 +1,4 @@
+import json
 import os
 from collections.abc import Mapping
 from copy import deepcopy
@@ -106,7 +107,8 @@ class CrossBuildEnvConfigManager(ConfigManager):
         1. Command line arguments (TODO)
         2. Environment variables
         3. Configuration file
-        4. Makefile.envs
+        4. Build configuration of the cross build environment
+           (build-config.json, or Makefile.envs for older Pyodide versions)
         5. Default values
     """
 
@@ -115,7 +117,7 @@ class CrossBuildEnvConfigManager(ConfigManager):
         super().__init__()
 
     def _load_cross_build_envs(self) -> Mapping[str, str]:
-        makefile_vars = self._get_make_environment_vars()
+        makefile_vars = self._get_xbuildenv_vars()
         computed_vars = {
             k: _environment_substitute_str(v, env=makefile_vars)
             for k, v in DEFAULT_CONFIG_COMPUTED.items()
@@ -137,6 +139,28 @@ class CrossBuildEnvConfigManager(ConfigManager):
             for k, v in makefile_vars.items()
             if k in BUILD_VAR_TO_KEY
         } | computed_vars
+
+    def _get_xbuildenv_vars(self) -> Mapping[str, str]:
+        """
+        Load the build configuration of the cross build environment.
+
+        Newer cross build environments ship the build configuration as
+        build-config.json, which can be read without make. For older ones, we
+        fall back to evaluating Makefile.envs.
+        """
+        build_config_path = self.pyodide_root / BUILD_CONFIG_FILENAME
+        if build_config_path.exists():
+            try:
+                return _load_build_config_json(build_config_path, self.pyodide_root)
+            except ValueError as e:
+                if not (self.pyodide_root / "Makefile.envs").exists():
+                    raise
+                logger.warning(
+                    "WARNING: %s, falling back to Makefile.envs",
+                    e,
+                )
+
+        return self._get_make_environment_vars()
 
     def _get_make_environment_vars(self) -> Mapping[str, str]:
         """
@@ -180,6 +204,47 @@ class CrossBuildEnvConfigManager(ConfigManager):
                 environment[varname] = value
 
             return environment
+
+
+def _load_build_config_json(path: Path, pyodide_root: Path) -> dict[str, str]:
+    """
+    Load the build configuration from the build-config.json file of a cross
+    build environment.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise ValueError(f"Failed to read {path}: {e}") from e
+
+    if not isinstance(data, dict):
+        raise ValueError(f"Invalid build configuration file {path}")
+
+    schema_version = data.get("schema_version")
+    if schema_version not in SUPPORTED_BUILD_CONFIG_SCHEMA_VERSIONS:
+        raise ValueError(
+            f"Unsupported schema version {schema_version!r} in {path}, "
+            "consider updating pyodide-build"
+        )
+
+    variables = data.get("variables")
+    if not isinstance(variables, dict):
+        raise ValueError(f"Invalid build configuration file {path}")
+
+    root = str(pyodide_root)
+    environment = {"PYODIDE_ROOT": root}
+    for varname, value in variables.items():
+        if varname == "RUSTFLAGS":
+            # rename RUSTFLAGS to CARGO_TARGET_WASM32_UNKNOWN_EMSCRIPTEN_RUSTFLAGS
+            # so that it is only applied to WASM32 target.
+            # Makefile.envs of older Pyodide versions have RUSTFLAGS not CARGO_TARGET_WASM32_UNKNOWN_EMSCRIPTEN_RUSTFLAGS
+            varname = "CARGO_TARGET_WASM32_UNKNOWN_EMSCRIPTEN_RUSTFLAGS"
+
+        if varname not in BUILD_VAR_TO_KEY:
+            continue
+
+        environment[varname] = str(value).replace(BUILD_CONFIG_ROOT_PLACEHOLDER, root)
+
+    return environment
 
 
 def _parse_makefile_envs(
@@ -233,6 +298,10 @@ def _parse_makefile_envs(
 
     return environment
 
+
+BUILD_CONFIG_FILENAME = "build-config.json"
+BUILD_CONFIG_ROOT_PLACEHOLDER = "$(PYODIDE_ROOT)"
+SUPPORTED_BUILD_CONFIG_SCHEMA_VERSIONS = {1}
 
 # Configuration variables and corresponding environment variables.
 # TODO: distinguish between variables that are overridable by the user and those that are not.
