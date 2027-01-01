@@ -80,7 +80,7 @@ def load_recipes(
             )
         elif name_or_tag == "no-numpy-dependents":
             # This is a meta package and will be handled outside of this function
-            recipes["no-numpy-dependents"] = None  # type: ignore[assignment]
+            recipes["no-numpy-dependents"] = None  # pyrefly: ignore[unsupported-operation]
 
         elif name_or_tag in ("core", "min-scipy-stack"):
             logger.warning(

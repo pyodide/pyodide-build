@@ -6,7 +6,7 @@ import sys
 import sysconfig
 import traceback
 import warnings
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
@@ -117,7 +117,7 @@ def _gen_runner(
 
         env["PATH"] = f"{cross_build_env['COMPILER_WRAPPER_DIR']}:{env['PATH']}"
         if verbosity >= 1:
-            print(f"> {' '.join(str(x) for x in cmd)}", file=sys.stderr, flush=True)
+            print(f"> {' '.join(cmd)}", file=sys.stderr, flush=True)
         sp.check_call(cmd, cwd=cwd, env=env)
 
     return _runner
@@ -464,7 +464,7 @@ def get_build_env(
     exports: _BuildSpecExports,
     build_dir: Path | None = None,
     no_isolation: bool = False,
-) -> Iterator[dict[str, str]]:
+) -> Generator[dict[str, str], None, None]:
     """
     Returns a dict of environment variables that should be used when building
     a package with pypa/build.

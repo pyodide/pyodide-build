@@ -57,7 +57,7 @@ from pyodide_build.recipe.spec import MetaConfig, _SourceSpec
 def _make_whlfile(
     *args: Any, owner: int | None = None, group: int | None = None, **kwargs: Any
 ) -> str:
-    return shutil._make_zipfile(*args, **kwargs)  # type: ignore[attr-defined]
+    return shutil._make_zipfile(*args, **kwargs)  # pyrefly: ignore[missing-attribute]
 
 
 shutil.register_archive_format("whl", _make_whlfile, description="Wheel file")
@@ -65,7 +65,7 @@ try:
     shutil.register_unpack_format(
         "whl",
         [".whl", ".wheel"],
-        shutil._unpack_zipfile,  # type: ignore[attr-defined]
+        shutil._unpack_zipfile,  # pyrefly: ignore[missing-attribute]
         description="Wheel file",
     )
 except shutil.RegistryError:
@@ -538,7 +538,7 @@ class RecipeBuilder:
                     )
                     build_env = runner.env
 
-            constraints_file = str(self._create_constraints_file())
+            constraints_file = self._create_constraints_file()
             build_env["PIP_CONSTRAINT"] = constraints_file
             build_env["PIP_BUILD_CONSTRAINT"] = constraints_file
             # uv pip install treats our build requirements as direct installs.
@@ -601,8 +601,8 @@ class RecipeBuilder:
 
             # Cause tee's stdin to get a copy of our stdin/stdout (as well as that
             # of any child processes we spawn)
-            os.dup2(tee.stdin.fileno(), stdout_fileno)  # type: ignore[union-attr]
-            os.dup2(tee.stdin.fileno(), stderr_fileno)  # type: ignore[union-attr]
+            os.dup2(tee.stdin.fileno(), stdout_fileno)  # pyrefly: ignore[missing-attribute]
+            os.dup2(tee.stdin.fileno(), stderr_fileno)  # pyrefly: ignore[missing-attribute]
         except OSError:
             # This normally happens when testing
             logger.warning("stdout/stderr does not have a fileno, not logging to file")

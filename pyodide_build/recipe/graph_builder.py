@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from graphlib import TopologicalSorter
 from pathlib import Path
@@ -616,7 +616,7 @@ class _GraphBuilder:
         )
 
     @contextmanager
-    def _queue_index(self, pkg: BasePackage) -> Iterator[int | None]:
+    def _queue_index(self, pkg: BasePackage) -> Generator[int | None, None, None]:
         """
         yield the queue_index for the current job or None if the job is a Rust
         job and the rust lock is currently held.
@@ -645,7 +645,9 @@ class _GraphBuilder:
                 self.building_rust_pkg = False
 
     @contextmanager
-    def _pkg_status_display(self, n: int, pkg: BasePackage) -> Iterator[None]:
+    def _pkg_status_display(
+        self, n: int, pkg: BasePackage
+    ) -> Generator[None, None, None]:
         """Control the status information for the package.
 
         Prints the "[{pkg-num}/{total_packages}] (thread n) building {package_name}"

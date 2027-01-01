@@ -25,7 +25,7 @@ FIXME: This module relies on internal details of virtualenv and may break with f
 """
 
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -113,7 +113,7 @@ def overwrite_host_app_data(
 @contextmanager
 def create_app_data_dir(
     target_python_executable: str,
-) -> Iterator[str]:
+) -> Generator[str, None, None]:
     """
     Context manager that creates a temporary app data directory for the specified Pyodide interpreter.
     """
