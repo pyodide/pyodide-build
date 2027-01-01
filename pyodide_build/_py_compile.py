@@ -4,7 +4,7 @@ import py_compile
 import shutil
 import sys
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import Any
 
@@ -130,9 +130,14 @@ def _compile(
                 compression=compression,
                 compresslevel=compression_level,
             ) as fh_zip_out:
-                for name in fh_zip_in.namelist():
-                    if name.endswith(".pyc"):
-                        # We are going to re-compile all .pyc files
+                names = fh_zip_in.namelist()
+                sources = {name for name in names if name.endswith(".py")}
+                for name in names:
+                    # Keep sourceless modules, including those from a previous run.
+                    if name.endswith(".pyc") and (
+                        name[:-1] in sources
+                        or "__pycache__" in PurePosixPath(name).parts
+                    ):
                         continue
 
                     stream = fh_zip_in.read(name)
