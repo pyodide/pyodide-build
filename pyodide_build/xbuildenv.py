@@ -423,21 +423,18 @@ class CrossBuildEnvManager:
 
         requirements_file = xbuildenv_root / "requirements.txt"
 
-        install_prefix = (
-            [
-                uv_helper.find_uv_bin(),
-                "pip",
-                "install",
-            ]
-            if uv_helper.should_use_uv()
-            else [
+        if uv_helper.should_use_uv():
+            uv_bin = uv_helper.find_uv_bin()
+            assert uv_bin is not None
+            install_prefix = [uv_bin, "pip", "install"]
+        else:
+            install_prefix = [
                 sys.executable,
                 "-m",
                 "pip",
                 "install",
                 "--no-user",
             ]
-        )
 
         install_suffix = [
             # Constrain to the xbuildenv pins so that a cross-build package

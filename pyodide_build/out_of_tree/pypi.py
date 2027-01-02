@@ -25,16 +25,17 @@ from packaging.version import Version
 
 if TYPE_CHECKING:
     from resolvelib import BaseReporter, Resolver
+    from resolvelib.providers import AbstractProvider as _AbstractProvider
     from unearth.evaluator import TargetPython
     from unearth.finder import PackageFinder
+else:
+    try:
+        from resolvelib.providers import AbstractProvider as _AbstractProvider
+    except ImportError:
 
-try:
-    from resolvelib.providers import AbstractProvider as _AbstractProvider
-except ImportError:
-
-    class _AbstractProvider:  # type: ignore[no-redef]
-        def __class_getitem__(cls, _item: Any) -> type:
-            return cls
+        class _AbstractProvider:
+            def __class_getitem__(cls, _item: Any) -> type:
+                return cls
 
 
 from pyodide_build import build_env

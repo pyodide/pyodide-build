@@ -3,7 +3,7 @@ import os
 import subprocess
 import sys
 import textwrap
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from types import TracebackType
@@ -114,7 +114,7 @@ class BashRunnerWithSharedEnvironment:
 @contextmanager
 def get_bash_runner(
     extra_envs: dict[str, str],
-) -> Iterator[BashRunnerWithSharedEnvironment]:
+) -> Generator[BashRunnerWithSharedEnvironment, None, None]:
     pyodide_root = get_pyodide_root()
     # ``get_build_environment_vars`` is ``@functools.cache``d and returns the
     # cached dict, so copy it before mutating to avoid leaking per-package

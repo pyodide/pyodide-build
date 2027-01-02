@@ -73,7 +73,7 @@ pyodide-build/
 │   ├── scripts/             # Shell scripts for venv integration tests
 │   └── src/                 # Source build integration test scripts
 ├── pyproject.toml           # Project configuration (hatchling + hatch-vcs)
-├── .pre-commit-config.yaml  # Pre-commit hooks (ruff, mypy, codespell, shellcheck)
+├── .pre-commit-config.yaml  # Pre-commit hooks (ruff, pyrefly, codespell, shellcheck)
 ├── CHANGELOG.md             # Keep a Changelog format, semver
 ```
 

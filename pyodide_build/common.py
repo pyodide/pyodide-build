@@ -457,7 +457,7 @@ def pack_wheel(
 
 
 @contextmanager
-def modify_wheel(wheel: Path, verbose: bool = True) -> Iterator[Path]:
+def modify_wheel(wheel: Path, verbose: bool = True) -> Generator[Path, None, None]:
     """Unpacks the wheel into a temp directory and yields the path to the
     unpacked directory.
 
@@ -603,7 +603,7 @@ def to_bool(value: str) -> bool:
 
 
 @contextmanager
-def _suppress_urllib3_logging() -> Iterator[None]:
+def _suppress_urllib3_logging() -> Generator[None, None, None]:
     """
     Temporarily raise the urllib3 log level.
 

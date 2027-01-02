@@ -6,7 +6,7 @@ import tempfile
 import urllib.error
 import urllib.request
 import warnings
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 from textwrap import indent
 from typing import Any, Literal, TypedDict
@@ -247,7 +247,7 @@ def _get_release_metadata(package: str, version: str | None, pre: bool) -> Metad
 
 
 @contextlib.contextmanager
-def _download_wheel(pypi_metadata: URLDict) -> Iterator[Path]:
+def _download_wheel(pypi_metadata: URLDict) -> Generator[Path, None, None]:
     response = request.urlopen(pypi_metadata["url"])
     whlname = Path(response.geturl()).name
 
@@ -298,6 +298,7 @@ def make_package(
 
     pypi_metadata = _get_release_metadata(package, version, pre)
 
+    sources: list[Literal["wheel", "sdist"]]
     if source_fmt:
         sources = [source_fmt]
     else:
@@ -403,6 +404,7 @@ def update_package(
     # Determine which source formats to try.
     # If source_fmt is explicitly given, require exactly that format.
     # Otherwise, prefer the existing format but fall back to the other.
+    sources: list[Literal["wheel", "sdist"]]
     if source_fmt:
         sources = [source_fmt]
     elif old_fmt == "wheel":

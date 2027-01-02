@@ -106,9 +106,9 @@ class PyodideCLIReference(SphinxDirective):
                 rst.append("   :nested: full")
             rst.append("")
 
-        result = statemachine.ViewList(rst, source="<pyodide-cli-reference>")
-        node: nodes.Node = nodes.section()
-        self.state.nested_parse(result, self.content_offset, node)  # type: ignore[arg-type]
+        result = statemachine.StringList(rst, source="<pyodide-cli-reference>")
+        node = nodes.section()
+        self.state.nested_parse(result, self.content_offset, node)
         return node.children
 
 

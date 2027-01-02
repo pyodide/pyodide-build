@@ -40,7 +40,7 @@ def get_executable():
     return sys.executable.removesuffix(CONFIG.executable_symlink_suffix)
 
 
-scripts.get_executable = get_executable  # type: ignore[attr-defined]
+scripts.get_executable = get_executable
 
 # Patch packaging.tags.
 # Packaging < 26.2 needs to be taught about _emscripten_platforms
@@ -86,7 +86,7 @@ def _emscripten_platforms() -> Iterator[str]:
 
 from pip._vendor.packaging import tags
 
-tags._emscripten_platforms = _emscripten_platforms  # type: ignore[attr-defined]
+tags._emscripten_platforms = _emscripten_platforms  # pyrefly: ignore[missing-attribute]
 
 # Point pip at a known good CA bundle before it can open any connection.
 #
@@ -109,7 +109,7 @@ try:
     from certifi import where as _certifi_where
 except ImportError:
     # A private import, but I don't think we can do any better than this.
-    from pip._vendor.certifi import where as _certifi_where  # type: ignore[no-redef]
+    from pip._vendor.certifi import where as _certifi_where
 
 if "SSL_CERT_FILE" not in os.environ:
     os.environ["SSL_CERT_FILE"] = _certifi_where()
@@ -124,7 +124,7 @@ os_name, sys_platform, platform_system, multiarch, host_platform = CONFIG.platfo
 
 os.getuid = os.getuid if hasattr(os, "getuid") else lambda: 0
 sys.platlibdir = "lib"
-sys.implementation._multiarch = multiarch  # type: ignore[attr-defined]
+sys.implementation._multiarch = multiarch  # pyrefly: ignore[missing-attribute]
 sys.abiflags = getattr(sys, "abiflags", "")  # ensure abiflags exists even in Windows
 platform.system = lambda: platform_system
 platform.machine = lambda: "wasm32"
@@ -135,7 +135,7 @@ os.environ["_PYTHON_SYSCONFIGDATA_NAME"] = (
 sys.path.append(CONFIG.sysconfigdata_dir)
 import sysconfig
 
-sysconfig._init_config_vars()  # type: ignore[attr-defined]
+sysconfig._init_config_vars()  # pyrefly: ignore[missing-attribute]
 del os.environ["_PYTHON_SYSCONFIGDATA_NAME"]
 
 # On windows, patching sys.platform or os.name breaks how pip internals work (e.g. Pathlib)
@@ -165,7 +165,7 @@ else:
     # are really in a native Python.
     import pip._vendor.urllib3  # noqa: F401
 
-    sys.platform = sys_platform
+    sys.platform = sys_platform  # pyrefly: ignore[bad-assignment]
 
 # Handle pip updates.
 #

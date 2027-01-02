@@ -46,30 +46,30 @@ repos:
             "ags,aray,asend,ba,classs,crate,falsy,feld,inflight,lits,nd,slowy,te,oint,conveniant",
           ]
 
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: "v2.4.0"
+  - repo: https://github.com/pyrefly-org/pyrefly-pre-commit
+    rev: "1.5.3"
     hooks:
-      - id: mypy
-        exclude: (.*test.*|pyodide_build/vendor)
-        args: []
-        additional_dependencies: &mypy-deps
-          - packaging
-          - types-docutils
-          - types-pyyaml
-          - types-setuptools
-          - types-requests
-          - numpy
-          - build
-          - pytest
+      - id: pyrefly-check
+        # Packages imported by the checked code.
+        additional_dependencies:
           - attrs
+          - auditwheel_emscripten~=0.3.0
+          - build
           - cattrs
-          - unearth
+          - certifi
+          - click
+          - packaging
+          - platformdirs
+          - pyodide-lock~=0.2.0
+          - requests
           - resolvelib
           - rich
-          - auditwheel_emscripten~=0.3.0
-          - pyodide-lock~=0.2.0
-          - virtualenv
+          - ruamel.yaml
           - sphinx
+          - types-docutils
+          - types-requests
+          - unearth
+          - virtualenv
 
 ci:
   autoupdate_schedule: "quarterly"

@@ -103,55 +103,52 @@ markers = [
   "windows: mark a test to run on Windows"
 ]
 
-[tool.mypy]
-python_version = "3.12"
-show_error_codes = true
-warn_unreachable = true
-enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
-
-# Strict checks
-warn_unused_configs = true
-check_untyped_defs = true
-disallow_any_generics = true
-disallow_subclassing_any = false
-disallow_untyped_calls = false
-disallow_untyped_defs = false
-disallow_incomplete_defs = true
-disallow_untyped_decorators = true
-no_implicit_optional = true
-warn_redundant_casts = true
-warn_unused_ignores = true
-warn_return_any = false
-no_implicit_reexport = true
-strict_equality = true
-
-[[tool.mypy.overrides]]
-module = [
+[tool.pyrefly]
+preset = "legacy"
+python-version = "3.12"
+python-platform = "all"
+project-excludes = [
+  "integration_tests",
+  "pyodide_build/tests",
+  "pyodide_build/vendor",
+]
+check-unannotated-defs = true
+ignore-missing-imports = [
   "_f2c_fixes",
+  # Only docs/conf.py imports docutils and sphinx.
+  "docutils",
+  "docutils.*",
   "pip",
   "pip.*",
   "resolvelib",
   "ruamel.yaml",
+  "sphinx.*",
   "tomllib",
   "unearth",
   "unearth.*",
   "uv",
   "virtualenv",
   "virtualenv.*",
-  "auditwheel_emscripten.*"
+  "auditwheel_emscripten.*",
 ]
-ignore_missing_imports = true
 
-[[tool.mypy.overrides]]
-module = ["pyodide_build.vendor.*"]
-ignore_errors = true
+[tool.pyrefly.errors]
+implicit-any-type-argument = "error"
+implicit-reexport = "error"
+incompatible-comparison = "error"
+redundant-cast = "error"
+redundant-condition = "error"
+unnecessary-comparison = "error"
+unreachable = "error"
+untyped-function-decorator = "error"
+unused-ignore = "error"
+unused-type-ignore = "error"
 
-# This module monkeypatches pip internals whose stubs differ between the local
-# and CI mypy environments, so the required "type: ignore" comments look unused
-# locally. Don't warn about that here.
-[[tool.mypy.overrides]]
-module = ["pyodide_build.out_of_tree.pip_wrapper"]
-warn_unused_ignores = false
+[[tool.pyrefly.sub-config]]
+matches = "pyodide_build/out_of_tree/pip_wrapper.py"
+
+[tool.pyrefly.sub-config.errors]
+unused-ignore = "ignore"
 
 
 [tool.ruff]
